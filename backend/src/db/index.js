@@ -13,13 +13,16 @@ const __dirname = path.dirname(__filename);
 
 const isTestEnvironment = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
 
-const defaultDbUrl = isTestEnvironment
-  ? 'postgres://postgres:postgrespassword@localhost:5432/spd_test'
-  : 'postgres://postgres:postgrespassword@localhost:5432/spd_db';
+const testDbUrl = process.env.TEST_DATABASE_URL || 'postgres://postgres:postgrespassword@localhost:5432/spd_test';
+const devDbUrl = process.env.DATABASE_URL || 'postgres://postgres:postgrespassword@localhost:5432/spd_db';
 
-const connectionString = isTestEnvironment
-  ? (process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || defaultDbUrl)
-  : (process.env.DATABASE_URL || defaultDbUrl);
+// Em testes, força SEMPRE o banco de teste (spd_test), prevenindo qualquer acesso ao banco de desenvolvimento
+const connectionString = isTestEnvironment ? testDbUrl : devDbUrl;
+
+// Trava estrita de segurança: se estiver em ambiente de teste, exige que o banco seja de teste
+if (isTestEnvironment && !connectionString.toLowerCase().includes('test')) {
+  throw new Error(`[SEGURANÇA] Bloqueio preventivo: Tentativa de executar testes fora do banco de testes: ${connectionString}`);
+}
 
 export const pool = new Pool({
   connectionString,

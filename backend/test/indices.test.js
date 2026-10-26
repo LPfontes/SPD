@@ -14,6 +14,11 @@ describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)',
     await initDatabase();
   });
 
+  it('deve estar conectado exclusivamente ao banco de dados spd_test', async () => {
+    const res = await pool.query('SELECT current_database() AS db;');
+    expect(res.rows[0].db).toBe('spd_test');
+  });
+
   afterAll(async () => {
     await pool.query('DELETE FROM presenca;');
     await pool.query('DELETE FROM reuniao;');
