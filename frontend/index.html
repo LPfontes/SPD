@@ -14,13 +14,6 @@
        ====================================================================== -->
   <header class="app-header">
     <div class="header-container">
-      <div class="brand">
-        <span class="brand-sigla">SPD</span>
-        <div>
-          <h1 class="brand-title">Sistema de Gestão e Assiduidade de Colegiado</h1>
-          <p class="brand-subtitle">Universidade Federal da Paraíba &bull; Controle Departamental</p>
-        </div>
-      </div>
       <div class="header-actions">
         <button id="btnThemeToggle" class="btn-theme-toggle" type="button" aria-label="Alternar tema">
           Modo Escuro
@@ -47,37 +40,28 @@
       <div class="hero-actions-grid">
         
         <!-- 1. CADASTRAR FREQUÊNCIA (Destaque Principal) -->
-        <button id="btnNavFrequencia" class="action-card-btn btn-destaque-frequencia" type="button">
+        <button id="btnNavFrequencia" class="action-card-btn" type="button">
           <div>
             <span class="action-tag">Ação Principal</span>
             <h3 class="action-title">Cadastrar Frequência</h3>
-            <p class="action-desc">
-              Lançar chamada de reunião manualmente ou digitalizar folha de frequência via leitura OCR local.
-            </p>
           </div>
           <span class="action-footer-text">Iniciar Lançamento &rarr;</span>
         </button>
 
         <!-- 2. PRESENÇAS -->
-        <button id="btnNavPresencas" class="action-card-btn btn-presencas" type="button">
+        <button id="btnNavPresencas" class="action-card-btn" type="button">
           <div>
             <span class="action-tag">Atas e Reuniões</span>
             <h3 class="action-title">Presenças</h3>
-            <p class="action-desc">
-              Consultar histórico de reuniões agendadas e concluídas, quórum e atas nominais de chamada.
-            </p>
           </div>
           <span class="action-footer-text">Ver Histórico de Atas &rarr;</span>
         </button>
 
         <!-- 3. RELATÓRIOS -->
-        <button id="btnNavRelatorios" class="action-card-btn btn-relatorios" type="button">
+        <button id="btnNavRelatorios" class="action-card-btn" type="button">
           <div>
             <span class="action-tag">Métricas e Riscos</span>
             <h3 class="action-title">Relatórios</h3>
-            <p class="action-desc">
-              Visualizar índices percentuais de assiduidade, alertas de risco de perda de mandato e faltas por período.
-            </p>
           </div>
           <span class="action-footer-text">Abrir Painel Analítico &rarr;</span>
         </button>
@@ -128,7 +112,7 @@
           <form id="formOcrUpload" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 0.75rem;">
             <input type="file" id="inputOcrFile" accept="image/*,.pdf" style="font-size: 0.85rem; padding: 0.5rem; border: 1px dashed var(--border-color); background: var(--bg-surface);">
             <div style="display: flex; gap: 0.5rem;">
-              <button id="btnProcessarOcr" class="action-card-btn btn-destaque-frequencia" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem; width: auto;">
+              <button id="btnProcessarOcr" class="action-card-btn" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem; width: auto;">
                 Processar Imagem OCR
               </button>
               <button id="btnTestarImagemExemplo" class="btn-secondary" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem;">
@@ -145,7 +129,7 @@
           <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
             Cadastre a data, número e pauta de uma reunião para realizar a chamada nominal manualmente na tela.
           </p>
-          <button id="btnNovaReuniaoManual" class="action-card-btn btn-presencas" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem; width: auto;">
+          <button id="btnNovaReuniaoManual" class="action-card-btn" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem; width: auto;">
             Criar Nova Reunião &rarr;
           </button>
         </div>
@@ -179,7 +163,7 @@
 
         <div style="margin-top: 1.25rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
           <button id="btnCancelarOcr" class="btn-secondary" type="button">Descartar</button>
-          <button id="btnConfirmarAtaOcr" class="action-card-btn btn-destaque-frequencia" type="button" style="padding: 0.65rem 1.25rem; font-size: 0.9rem; width: auto;">
+          <button id="btnConfirmarAtaOcr" class="action-card-btn" type="button" style="padding: 0.65rem 1.25rem; font-size: 0.9rem; width: auto;">
             Confirmar e Gravar Ata
           </button>
         </div>

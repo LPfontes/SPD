@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SPD - Sistema de Gestão e Assiduidade de Colegiado</title>
+  <meta name="description" content="Controle de registro de docentes, reuniões de colegiado, presenças e relatórios analíticos de assiduidade.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ======================================================================
+       BARRA SUPERIOR / HEADER
+       ====================================================================== -->
+  <header class="app-header">
+    <div class="header-container">
+      <div class="brand">
+        <span class="brand-sigla">SPD</span>
+        <div>
+          <h1 class="brand-title">Sistema de Gestão e Assiduidade de Colegiado</h1>
+          <p class="brand-subtitle">Universidade Federal da Paraíba &bull; Controle Departamental</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btnThemeToggle" class="btn-theme-toggle" type="button" aria-label="Alternar tema">
+          Modo Escuro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================
+       CONTEÚDO PRINCIPAL (PÁGINA DE ABERTURA)
+       ====================================================================== -->
+  <main class="main-content">
+
+    <!-- Painel de Abertura / Hero -->
+    <section class="hero-panel">
+      <div class="hero-header">
+        <h2 class="hero-title">Painel de Controle e Assiduidade</h2>
+        <p class="hero-desc">
+          Gerenciamento oficial de docentes, atas de chamadas e cálculo preventivo de mandatos colegiados. Selecione uma ação prioritária abaixo:
+        </p>
+      </div>
+
+      <!-- BOTÕES DE AÇÃO EM DESTAQUE -->
+      <div class="hero-actions-grid">
+        
+        <!-- 1. CADASTRAR FREQUÊNCIA (Destaque Principal) -->
+        <button id="btnNavFrequencia" class="action-card-btn btn-destaque-frequencia" type="button">
+          <div>
+            <span class="action-tag">Ação Principal</span>
+            <h3 class="action-title">Cadastrar Frequência</h3>
+            <p class="action-desc">
+              Lançar chamada de reunião manualmente ou digitalizar folha de frequência via leitura OCR local.
+            </p>
+          </div>
+          <span class="action-footer-text">Iniciar Lançamento &rarr;</span>
+        </button>
+
+        <!-- 2. PRESENÇAS -->
+        <button id="btnNavPresencas" class="action-card-btn" type="button">
+          <div>
+            <span class="action-tag">Atas e Reuniões</span>
+            <h3 class="action-title">Presenças</h3>
+            <p class="action-desc">
+              Consultar histórico de reuniões agendadas e concluídas, quórum e atas nominais de chamada.
+            </p>
+          </div>
+          <span class="action-footer-text">Ver Histórico de Atas &rarr;</span>
+        </button>
+
+        <!-- 3. RELATÓRIOS -->
+        <button id="btnNavRelatorios" class="action-card-btn" type="button">
+          <div>
+            <span class="action-tag">Métricas e Riscos</span>
+            <h3 class="action-title">Relatórios</h3>
+            <p class="action-desc">
+              Visualizar índices percentuais de assiduidade, alertas de risco de perda de mandato e faltas por período.
+            </p>
+          </div>
+          <span class="action-footer-text">Abrir Painel Analítico &rarr;</span>
+        </button>
+
+      </div>
+    </section>
+
+    <!-- Resumo Rápido de Métricas Institucionais -->
+    <section class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-label">Docentes Cadastrados</div>
+        <div id="statTotalDocentes" class="stat-value">--</div>
+        <div class="stat-note">Servidores ativos no colegiado</div>
+      </div>
+
+      <div class="stat-box stat-sucesso">
+        <div class="stat-label">Reuniões Concluídas</div>
+        <div id="statReunioesConcluidas" class="stat-value">--</div>
+        <div class="stat-note">Atas de chamada registradas</div>
+      </div>
+
+      <div class="stat-box stat-risco">
+        <div class="stat-label">Docentes em Risco (US4)</div>
+        <div id="statDocentesRisco" class="stat-value">--</div>
+        <div class="stat-note">Alerta prévio: 2 faltas consecutivas</div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SEÇÃO 1: CADASTRAR FREQUÊNCIA (MANUAL E OCR)
+         ==================================================================== -->
+    <section id="sectionFrequencia" class="view-section">
+      <div class="section-title-bar">
+        <h3 class="section-heading">Cadastrar Frequência de Reunião</h3>
+        <button class="btn-secondary btn-fechar-secao" type="button">Fechar Seção</button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+        
+        <!-- Opção A: Leitura Automática via OCR Local -->
+        <div style="border: 1px solid var(--border-color); padding: 1.5rem; border-radius: var(--radius-md); background-color: var(--bg-surface-alt);">
+          <span class="badge-text badge-risco" style="margin-bottom: 0.75rem;">Recomendado</span>
+          <h4 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary-blue);">Importar Folha via OCR</h4>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Envie a foto ou digitalização da folha de presença (ex: modelo UFPB). O sistema reconhecerá o cabeçalho e presenças automaticamente.
+          </p>
+          
+          <form id="formOcrUpload" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 0.75rem;">
+            <input type="file" id="inputOcrFile" accept="image/*,.pdf" style="font-size: 0.85rem; padding: 0.5rem; border: 1px dashed var(--border-color); background: var(--bg-surface);">
+            <div style="display: flex; gap: 0.5rem;">
+              <button id="btnProcessarOcr" class="action-card-btn btn-destaque-frequencia" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem; width: auto;">
+                Processar Imagem OCR
+              </button>
+              <button id="btnTestarImagemExemplo" class="btn-secondary" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem;">
+                Carregar Exemplo UFPB (teste1.png)
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Opção B: Lançamento Manual -->
+        <div style="border: 1px solid var(--border-color); padding: 1.5rem; border-radius: var(--radius-md); background-color: var(--bg-surface);">
+          <span class="badge-text badge-presente" style="margin-bottom: 0.75rem;">Chamada Direta</span>
+          <h4 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary-blue);">Nova Reunião e Chamada Manual</h4>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Cadastre a data, número e pauta de uma reunião para realizar a chamada nominal manualmente na tela.
+          </p>
+          <button id="btnNovaReuniaoManual" class="action-card-btn" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem; width: auto;">
+            Criar Nova Reunião &rarr;
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Área de Prévia e Conferência do OCR -->
+      <div id="painelConferenciaOcr" style="display: none; border-top: 2px solid var(--border-color); padding-top: 1.5rem;">
+        <h4 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem;">Conferência de Leitura OCR</h4>
+        
+        <div id="alertaNaoEncontrados" class="alert-box-warning" style="display: none;">
+          <strong>Atenção:</strong> Foram detectados nomes ou SIAPEs que não constam no cadastro do colegiado. Revise-os abaixo para evitar falsos positivos antes de gravar a ata.
+        </div>
+
+        <div class="table-responsive">
+          <table class="table-minimal">
+            <thead>
+              <tr>
+                <th>Servidor / Docente</th>
+                <th>SIAPE</th>
+                <th>Status Sugerido</th>
+                <th>Justificativa</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyOcrConferencia">
+              <!-- Linhas populadas dinamicamente -->
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-top: 1.25rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
+          <button id="btnCancelarOcr" class="btn-secondary" type="button">Descartar</button>
+          <button id="btnConfirmarAtaOcr" class="action-card-btn btn-destaque-frequencia" type="button" style="padding: 0.65rem 1.25rem; font-size: 0.9rem; width: auto;">
+            Confirmar e Gravar Ata
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SEÇÃO 2: HISTÓRICO DE PRESENÇAS E REUNIÕES
+         ==================================================================== -->
+    <section id="sectionPresencas" class="view-section">
+      <div class="section-title-bar">
+        <h3 class="section-heading">Histórico de Reuniões e Presenças</h3>
+        <button class="btn-secondary btn-fechar-secao" type="button">Fechar Seção</button>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table-minimal">
+          <thead>
+            <tr>
+              <th>Número</th>
+              <th>Tipo</th>
+              <th>Data e Horário</th>
+              <th>Status</th>
+              <th>Quórum (Presentes / Total)</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyListaReunioes">
+            <tr>
+              <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Carregando reuniões...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SEÇÃO 3: RELATÓRIOS E ALERTAS DE RISCO (US4, US5, US6)
+         ==================================================================== -->
+    <section id="sectionRelatorios" class="view-section">
+      <div class="section-title-bar">
+        <h3 class="section-heading">Relatórios Analíticos e Indicadores de Assiduidade</h3>
+        <button class="btn-secondary btn-fechar-secao" type="button">Fechar Seção</button>
+      </div>
+
+      <!-- Filtro por Período -->
+      <div style="display: flex; gap: 1rem; align-items: flex-end; margin-bottom: 1.5rem; background: var(--bg-surface-alt); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); flex-wrap: wrap;">
+        <div>
+          <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Data Início:</label>
+          <input type="date" id="filtroDataInicio" value="2026-01-01" style="padding: 0.45rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Data Fim:</label>
+          <input type="date" id="filtroDataFim" value="2026-12-31" style="padding: 0.45rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+        </div>
+        <button id="btnFiltrarRelatorio" class="btn-secondary" type="button" style="padding: 0.45rem 1rem;">
+          Filtrar Período
+        </button>
+      </div>
+
+      <!-- Tabela Analítica -->
+      <div class="table-responsive">
+        <table class="table-minimal">
+          <thead>
+            <tr>
+              <th>Docente</th>
+              <th>SIAPE</th>
+              <th>Colegiado</th>
+              <th>Convocações</th>
+              <th>Presenças</th>
+              <th>Faltas</th>
+              <th>Faltas Consecutivas</th>
+              <th>Taxa Geral</th>
+              <th>Situação / Alerta</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyRelatorioIndices">
+            <tr>
+              <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 2rem;">Carregando indicadores...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Rodapé Minimalista -->
+  <footer class="app-footer">
+    <p>SPD &bull; Sistema de Gestão e Assiduidade de Colegiado &bull; Padrão Oficial Universidade Federal da Paraíba</p>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
