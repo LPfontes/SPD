@@ -46,6 +46,40 @@ export function repararSiapeOcr(token) {
 }
 
 /**
+ * Repara números de ordem da coluna de numeração com erros comuns de OCR (ex: Ol->1, O8->8, 0l->1)
+ */
+export function repararNumeroOrdemOcr(token) {
+  if (!token) return null;
+  const limpo = token.trim().replace(/^[|│┃¦.\-_]+|[|│┃¦.\-_]+$/g, '');
+  if (/^\d{1,2}$/.test(limpo)) {
+    return parseInt(limpo, 10);
+  }
+  if (/^[Oo0][0-9lIbB]$|^[0-9][lI]$|^[Oo0][0-9]$/i.test(limpo)) {
+    const mapa = { O: '0', o: '0', l: '1', I: '1', '|': '1', S: '5', s: '5', b: '6', B: '8' };
+    const numStr = limpo.replace(/[OolISsbB|]/g, (m) => mapa[m] || m);
+    if (/^\d{1,2}$/.test(numStr)) {
+      return parseInt(numStr, 10);
+    }
+  }
+  return null;
+}
+
+/**
+ * Remove pipes (|), numeração de ordem residual e artefatos de tabela do nome extraído por OCR
+ */
+export function limparNomeOcr(str) {
+  if (!str) return '';
+  return str
+    .replace(/[|│┃¦]/g, ' ')
+    // Remove infecção de números de ordem residuais no início do nome (ex: "Ol Andréa", "O8 Flavia", "01 Andréa", "14 Juliana")
+    .replace(/^\s*(?:[0-9]{1,2}|[Oo0][0-9lIbB]|[Oo][0-9]|[0-9][lI]|N[oº°.]?|\d{1,2}[ªº°]?)\s+/i, '')
+    .replace(/^\s*[-–—_.:,;]+\s*/, '')
+    .replace(/\s*[-–—_.:,;]+\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Extrai informações estruturadas do cabeçalho da folha de frequência
  */
 export function extrairCabecalho(textoBruto) {
@@ -89,10 +123,64 @@ export function extrairCabecalho(textoBruto) {
   }
 
   // 5. Órgão / Colegiado detectado
-  const matchColegiado = textoBruto.match(/COLEGIADO\s*(?:DO)?\s*([^\n\r]+)/i) ||
-                         textoBruto.match(/DEPARTAMENTO\s*DE\s*([^\n\r]+)/i);
-  if (matchColegiado) {
-    cabecalho.colegiado_detectado = matchColegiado[0].trim();
+  // Procura padrões comuns de colegiados acadêmicos, cursos e departamentos com suporte a múltiplas linhas
+  const linhasTexto = textoBruto.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+  let colDetectado = null;
+
+  for (let i = 0; i < linhasTexto.length; i++) {
+    const linha = linhasTexto[i];
+    if (/(?:C[O0o]L[EÉeé0]GIAD[O0o]|C[O0o]NSELH[O0o]|C[O0o][O0o]RDENA[CÇ][AÃ]O|DEPARTAMENT[O0o]|CURS[O0o])/i.test(linha)) {
+      if (/^\s*(?:ASSINATURA|NOWE|SIAPE|NOME|PRESENCIAL|\d{1,3}[ªºaA°]?\s*REUNI[AÃ]O|DIA\s+\d)/i.test(linha)) continue;
+
+      let linhaAtual = linha;
+
+      // Verifica se a linha seguinte é uma continuação do nome do colegiado/departamento (ex: quebra de linha de títulos longos)
+      if (i + 1 < linhasTexto.length) {
+        const prox = linhasTexto[i + 1];
+        const ehParada = /^\s*(?:\d{1,3}[ªºaA°]?\s*REUNI[AÃ]O|DIA\s+\d|PRESENCIAL|ASSINATURA|SIAPE|NOME|\b\d{1,2}h\b)/i.test(prox);
+        const pareceContinuacao =
+          /[,–—\-\/]\s*$/.test(linhaAtual) ||
+          /\b(?:DE|DO|DA|DOS|DAS|E|COM|EM)\s*$/i.test(linhaAtual) ||
+          /\([A-Z0-9\-]+\)/.test(prox) ||
+          /(?:PROMO[CÇ][AÃ]O|ASSIST[EÊ]NCIA|SA[UÚ]DE|CURSO|CAMPUS|DRPAS|CPT|ETS|UFPB)/i.test(prox);
+
+        if (!ehParada && pareceContinuacao) {
+          linhaAtual += ' ' + prox;
+          i++; // avança o cursor pois a linha foi absorvida
+        }
+      }
+
+      let limpa = linhaAtual
+        .replace(/^[|│┃¦.\-_:;, ]+/, '')
+        .replace(/[|│┃¦.\-_:;, ]+$/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      limpa = limpa.replace(/^FREQU[EÊ]NCIA\s+(?:DA\s+REUNI[AÃ]O\s+|DE\s+REUNI[AÃ]O\s+)?(?:D[OAE]S?|EM)?\s*/i, '');
+      limpa = limpa.replace(/^ATA\s+(?:DA\s+REUNI[AÃ]O\s+|DE\s+REUNI[AÃ]O\s+)?(?:D[OAE]S?|EM)?\s*/i, '');
+      limpa = limpa.replace(/^FOLHA\s+(?:DE\s+PRESEN[CÇ]A\s+)?(?:D[OAE]S?|EM)?\s*/i, '');
+
+      if (limpa.length >= 3) {
+        colDetectado = limpa;
+        if (/C[O0o]L[EÉeé0]GIAD[O0o]/i.test(linha)) {
+          break;
+        }
+      }
+    }
+  }
+
+  // Fallback para regex direto no texto bruto
+  if (!colDetectado) {
+    const matchColegiado = textoBruto.match(/(?:C[O0o]L[EÉeé0]GIAD[O0o]|DEPARTAMENT[O0o]\s*DE|CURS[O0o]\s*DE|C[O0o]NSELH[O0o]\s*DE)\s*(?:D[OAE]S?)?\s*([^\n\r]+)/i);
+    if (matchColegiado) {
+      let colLido = matchColegiado[0].trim().replace(/[|│┃¦,.:;_\-–—]+$/, '').trim();
+      colLido = colLido.replace(/^FREQU[EÊ]NCIA\s+(?:D[OAE]S?\s*)?/i, '');
+      colDetectado = colLido;
+    }
+  }
+
+  if (colDetectado) {
+    cabecalho.colegiado_detectado = colDetectado;
   }
 
   return cabecalho;
@@ -125,27 +213,28 @@ export function extrairLinhasDocentes(linhasTexto) {
     }
 
     // 1. Padrão com número de ordem no início: "01 Andréa Mendes Araújo 17467132 [ASSINATURA]" ou com traço "14 Juliana Nunes ... - "
-    // ou com token numérico com OCR ruidoso (ex: TO7226, S0269)
-    const matchComNumero = linha.match(/^\s*(\d{1,2})\s+([A-Za-zÀ-ÿ\s\.\-]+?)\s+(?:(\d{5,8})|(-))\s*(.*)$/);
+    // ou com token numérico com OCR ruidoso (ex: TO7226, S0269) ou ruídos na numeração (ex: Ol, O8)
+    const matchComNumero = linha.match(/^\s*(?:[|│┃¦]\s*)?([0-9Oo][0-9lIOo]?|\d{1,2})\s+(?:[|│┃¦]\s*)?([A-Za-zÀ-ÿ\s.\-|│┃¦]+?)\s+(?:[|│┃¦]\s*)?(?:(\d{5,8})|(-))\s*(.*)$/);
     let numOrdem1 = null;
     let nomeLimpo1 = null;
     let siape1 = null;
     let aposSiape1 = '';
 
     if (matchComNumero) {
-      numOrdem1 = parseInt(matchComNumero[1], 10);
-      nomeLimpo1 = matchComNumero[2].trim().replace(/\s+/g, ' ');
+      numOrdem1 = repararNumeroOrdemOcr(matchComNumero[1]);
+      nomeLimpo1 = limparNomeOcr(matchComNumero[2]);
       siape1 = matchComNumero[3] || null;
       aposSiape1 = (matchComNumero[5] || '').trim().toUpperCase();
     } else {
-      // Procura tokens com possíveis substituições de OCR no SIAPE (ex: TO7226, S0269)
+      // Procura tokens com possíveis substituições de OCR no SIAPE (ex: TO7226, S0269) ou no número de ordem (ex: Ol, O8)
       const tokensLinha = linha.trim().split(/\s+/);
-      if (tokensLinha.length >= 3 && /^\d{1,2}$/.test(tokensLinha[0])) {
+      const numOrdemCandidato = tokensLinha.length >= 3 ? repararNumeroOrdemOcr(tokensLinha[0]) : null;
+      if (tokensLinha.length >= 3 && numOrdemCandidato !== null) {
         for (let i = tokensLinha.length - 1; i >= 1; i--) {
           const siapeCandidato = repararSiapeOcr(tokensLinha[i]);
           if (siapeCandidato) {
-            numOrdem1 = parseInt(tokensLinha[0], 10);
-            nomeLimpo1 = tokensLinha.slice(1, i).join(' ').trim().replace(/\s+/g, ' ');
+            numOrdem1 = numOrdemCandidato;
+            nomeLimpo1 = limparNomeOcr(tokensLinha.slice(1, i).join(' '));
             siape1 = siapeCandidato;
             aposSiape1 = tokensLinha.slice(i + 1).join(' ').trim().toUpperCase();
             break;
@@ -180,7 +269,7 @@ export function extrairLinhasDocentes(linhasTexto) {
 
     // 2. Padrão para Técnicos Administrativos no formato limpo
     const matchSiapeLimpo = linha.match(/\b(\d{5,8})\b/);
-    if (matchSiapeLimpo && !linha.includes('[') && !linha.includes('|')) {
+    if (matchSiapeLimpo && !linha.includes('[')) {
       const siape2 = matchSiapeLimpo[1];
       const indexSiape = linha.indexOf(siape2);
       let antesSiape = linha.substring(0, indexSiape).trim();
@@ -191,7 +280,7 @@ export function extrairLinhasDocentes(linhasTexto) {
       );
       antesSiape = antesSiape.replace(/^TÉCNICO\s+/i, '');
       antesSiape = antesSiape.replace(/[-–_\|]+$/, '').trim();
-      const nomeLimpo2 = antesSiape.replace(/^\d+[\s\.\-]+/, '').trim().replace(/\s+/g, ' ');
+      const nomeLimpo2 = limparNomeOcr(antesSiape.replace(/^\d+[\s\.\-]+/, ''));
 
       const aposSiape2 = linha.substring(indexSiape + siape2.length).trim().toUpperCase();
 
@@ -259,7 +348,7 @@ export function extrairLinhasDocentes(linhasTexto) {
     }
     // Remove palavras de justificativa que possam ter ficado no nome
     nomeLimpo3 = nomeLimpo3.replace(/\b(?:AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO)\b/gi, '').trim();
-    nomeLimpo3 = nomeLimpo3.replace(/[-–_\|\.,]+$/, '').replace(/\s+[a-z]{1,2}$/i, '').trim();
+    nomeLimpo3 = limparNomeOcr(nomeLimpo3.replace(/[-–_\|\.,]+$/, '').replace(/\s+[a-z]{1,2}$/i, ''));
 
     if (nomeLimpo3.length >= 3) {
       docentesEncontrados.push({
@@ -285,11 +374,11 @@ export async function reconciliarComBanco(itensExtraidos, colegiadoId = null) {
   const sql = colegiadoId
     ? `SELECT d.id, d.nome, d.siape, d.colegiado_id, c.nome AS colegiado_nome
        FROM docente d
-       JOIN colegiado c ON d.colegiado_id = c.id
+       LEFT JOIN colegiado c ON d.colegiado_id = c.id
        WHERE d.colegiado_id = $1`
     : `SELECT d.id, d.nome, d.siape, d.colegiado_id, c.nome AS colegiado_nome
        FROM docente d
-       JOIN colegiado c ON d.colegiado_id = c.id`;
+       LEFT JOIN colegiado c ON d.colegiado_id = c.id`;
 
   const todosDocentes = (await pool.query(sql, params)).rows;
 
@@ -396,10 +485,11 @@ export async function reconciliarComBanco(itensExtraidos, colegiadoId = null) {
       continue; // descarta ruído de OCR
     }
 
+    const nomeSanitizado = limparNomeOcr(item.nome_lido);
     reconciliados.push({
       docente_id: docenteBanco ? docenteBanco.id : null,
-      docente_nome: docenteBanco ? docenteBanco.nome : item.nome_lido,
-      nome_lido: item.nome_lido,
+      docente_nome: docenteBanco ? docenteBanco.nome : nomeSanitizado,
+      nome_lido: nomeSanitizado,
       siape: docenteBanco ? docenteBanco.siape : item.siape_lido,
       siape_lido: item.siape_lido,
       colegiado_id: docenteBanco ? docenteBanco.colegiado_id : colegiadoId,
@@ -807,6 +897,8 @@ export default {
   normalizarTexto,
   extrairCabecalho,
   extrairLinhasDocentes,
+  limparNomeOcr,
+  repararNumeroOrdemOcr,
   repararSiapeOcr,
   reconciliarComBanco,
   prepararImagem,

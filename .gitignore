@@ -8,3 +8,5 @@ coverage/
 *.log
 *.traineddata
 *.traineddata.gz
+backend/uploads/*
+!backend/uploads/.gitkeep

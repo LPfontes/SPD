@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node backend/src/server.js",
-    "dev": "node --watch backend/src/server.js",
+    "dev": "npm run dev:backend & npm run dev:frontend",
     "dev:backend": "node --watch backend/src/server.js",
     "dev:frontend": "npx serve -p 5000 frontend",
     "test": "vitest run --config backend/vitest.config.js",

@@ -7,7 +7,10 @@ export const reunioesController = {
    * Cria/Agenda uma nova reunião de colegiado
    */
   async create(req, res) {
-    const { data, horario, numero, tipo, status, pauta, local_link, colegiado_id } = req.body;
+    const { 
+      data, horario, numero, tipo, status, pauta, local_link, colegiado_id, 
+      folha_frequencia_url, ata_url, ata_conteudo, imagem_url, imagem_ata_url 
+    } = req.body;
 
     if (!data || !horario || numero === undefined || !colegiado_id) {
       return res.status(400).json({
@@ -21,15 +24,30 @@ export const reunioesController = {
         return res.status(400).json({ error: 'Colegiado informado não encontrado.' });
       }
 
+      // Normaliza data de DD/MM/AAAA para YYYY-MM-DD se necessário
+      let dataFormatada = data.toString().trim();
+      const matchBr = dataFormatada.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (matchBr) {
+        const [, dia, mes, ano] = matchBr;
+        dataFormatada = `${ano}-${mes.padStart(2, '0')}-${dia.padStart(2, '0')}`;
+      }
+
       const tipoReuniao = tipo || 'ORDINARIA';
       const statusReuniao = status || 'AGENDADA';
+      const folhaFrequencia = folha_frequencia_url || imagem_ata_url || imagem_url || null;
+      const ataArquivo = ata_url || null;
+      const ataTexto = ata_conteudo || null;
 
       const result = await pool.query(
         `INSERT INTO reuniao (
-           data, horario, numero, tipo, status, pauta, local_link, colegiado_id
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           data, horario, numero, tipo, status, pauta, local_link, colegiado_id, 
+           folha_frequencia_url, ata_url, ata_conteudo, imagem_ata_url
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING *`,
-        [data, horario, numero, tipoReuniao, statusReuniao, pauta || null, local_link || null, colegiado_id]
+        [
+          dataFormatada, horario, numero, tipoReuniao, statusReuniao, pauta || null, local_link || null, colegiado_id, 
+          folhaFrequencia, ataArquivo, ataTexto, folhaFrequencia
+        ]
       );
 
       return res.status(201).json(result.rows[0]);
@@ -59,6 +77,10 @@ export const reunioesController = {
           r.local_link, 
           r.colegiado_id, 
           c.nome AS colegiado_nome,
+          COALESCE(r.folha_frequencia_url, r.imagem_ata_url) AS folha_frequencia_url,
+          r.ata_url,
+          r.ata_conteudo,
+          COALESCE(r.folha_frequencia_url, r.imagem_ata_url) AS imagem_ata_url,
           r.created_at, 
           r.updated_at
         FROM reuniao r
@@ -112,6 +134,10 @@ export const reunioesController = {
            r.local_link, 
            r.colegiado_id, 
            c.nome AS colegiado_nome,
+           COALESCE(r.folha_frequencia_url, r.imagem_ata_url) AS folha_frequencia_url,
+           r.ata_url,
+           r.ata_conteudo,
+           COALESCE(r.folha_frequencia_url, r.imagem_ata_url) AS imagem_ata_url,
            r.created_at, 
            r.updated_at
          FROM reuniao r
@@ -126,7 +152,7 @@ export const reunioesController = {
 
       const reuniao = reuniaoRes.rows[0];
 
-      // Busca as presenças registradas
+      // Busca as presenças registradas da reunião
       const presencasRes = await pool.query(
         `SELECT 
            p.id, 
@@ -191,15 +217,24 @@ export const reunioesController = {
         return res.status(404).json({ error: 'Reunião não encontrada.' });
       }
 
-      // Passo 1: Atualiza status da reunião para CONCLUIDA
+      // Passo 1: Atualiza status da reunião para CONCLUIDA e opcionalmente vincula a folha de frequência e a ata
+      const folhaFrequencia = req.body.folha_frequencia_url || req.body.imagem_ata_url || req.body.imagem_url || null;
+      const ataUrl = req.body.ata_url || null;
+      const ataConteudo = req.body.ata_conteudo || null;
+
       await client.query(
         `UPDATE reuniao 
-         SET status = 'CONCLUIDA', updated_at = CURRENT_TIMESTAMP 
+         SET status = 'CONCLUIDA', 
+             folha_frequencia_url = COALESCE($2, reuniao.folha_frequencia_url),
+             imagem_ata_url = COALESCE($2, reuniao.imagem_ata_url),
+             ata_url = COALESCE($3, reuniao.ata_url),
+             ata_conteudo = COALESCE($4, reuniao.ata_conteudo),
+             updated_at = CURRENT_TIMESTAMP 
          WHERE id = $1`,
-        [reuniaoId]
+        [reuniaoId, folhaFrequencia, ataUrl, ataConteudo]
       );
 
-      // Passo 2: Inserção em lote/upsert das presenças
+      // Passo 2: Inserção em lote/upsert das presenças da reunião
       const docentesAfetados = new Set();
 
       for (const p of presencas) {
@@ -211,7 +246,9 @@ export const reunioesController = {
           `INSERT INTO presenca (docente_id, reuniao_id, status, justificativa)
            VALUES ($1, $2, $3, $4)
            ON CONFLICT (docente_id, reuniao_id)
-           DO UPDATE SET status = EXCLUDED.status, justificativa = EXCLUDED.justificativa`,
+           DO UPDATE SET 
+             status = EXCLUDED.status, 
+             justificativa = EXCLUDED.justificativa`,
           [p.docente_id, reuniaoId, p.status, p.justificativa || null]
         );
       }

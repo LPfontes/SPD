@@ -13,21 +13,28 @@ export const indicesController = {
         SELECT 
           i.docente_id,
           d.nome,
+          d.nome AS docente_nome,
           d.siape,
+          d.siape AS docente_siape,
           d.colegiado_id,
-          c.nome AS colegiado_nome,
+          COALESCE(c.nome, 'Sem Colegiado') AS colegiado_nome,
           i.total_reunioes_convocadas,
+          i.total_reunioes_convocadas AS total_reunioes,
           i.total_presencas,
           i.total_faltas,
           i.total_justificadas,
           i.faltas_consecutivas_atuais,
+          i.faltas_consecutivas_atuais AS faltas_consecutivas,
           i.atingiu_tres_faltas_historico,
+          i.atingiu_tres_faltas_historico AS historico_infracao,
           i.taxa_assiduidade_geral,
+          i.taxa_assiduidade_geral AS percentual_presenca,
           i.ultima_atualizacao,
-          (i.faltas_consecutivas_atuais >= 2) AS em_situacao_risco
+          (i.faltas_consecutivas_atuais >= 2) AS em_situacao_risco,
+          (i.faltas_consecutivas_atuais >= 2) AS em_risco
         FROM indice_faltas_docente i
         JOIN docente d ON i.docente_id = d.id
-        JOIN colegiado c ON d.colegiado_id = c.id
+        LEFT JOIN colegiado c ON d.colegiado_id = c.id
         WHERE 1=1
       `;
       const params = [];
@@ -59,22 +66,29 @@ export const indicesController = {
         SELECT 
           i.docente_id,
           d.nome,
+          d.nome AS docente_nome,
           d.siape,
+          d.siape AS docente_siape,
           d.colegiado_id,
-          c.nome AS colegiado_nome,
+          COALESCE(c.nome, 'Sem Colegiado') AS colegiado_nome,
           i.total_reunioes_convocadas,
+          i.total_reunioes_convocadas AS total_reunioes,
           i.total_presencas,
           i.total_faltas,
           i.total_justificadas,
           i.faltas_consecutivas_atuais,
+          i.faltas_consecutivas_atuais AS faltas_consecutivas,
           i.atingiu_tres_faltas_historico,
+          i.atingiu_tres_faltas_historico AS historico_infracao,
           i.taxa_assiduidade_geral,
+          i.taxa_assiduidade_geral AS percentual_presenca,
           i.ultima_atualizacao,
           TRUE AS em_situacao_risco,
+          TRUE AS em_risco,
           'Alerta de Risco: Docente com faltas consecutivas. Risco iminente de infração regimental na próxima reunião.' AS alerta
         FROM indice_faltas_docente i
         JOIN docente d ON i.docente_id = d.id
-        JOIN colegiado c ON d.colegiado_id = c.id
+        LEFT JOIN colegiado c ON d.colegiado_id = c.id
         WHERE i.faltas_consecutivas_atuais >= 2
       `;
       const params = [];

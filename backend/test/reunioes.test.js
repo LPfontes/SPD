@@ -350,4 +350,74 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
       expect(indA.total_reunioes_convocadas).toBe(0);
     });
   });
+
+  describe('Upload de Imagens e Vínculo com Presença / Reunião', () => {
+    it('deve realizar upload de imagem e retornar imagem_url no servidor', async () => {
+      // 1x1 pixel PNG transparente
+      const dummyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+
+      const response = await request(app)
+        .post('/api/reunioes/upload-imagem')
+        .attach('imagem', dummyPng, 'ata_teste.png');
+
+      expect(response.status).toBe(200);
+      expect(response.body).toHaveProperty('sucesso', true);
+      expect(response.body).toHaveProperty('imagem_url');
+      expect(response.body.imagem_url).toMatch(/^\/uploads\/(presenca|folha_presenca|ata)_/);
+    });
+
+    it('deve vincular a folha de presença à reunião e manter presenças focadas no status da reunião', async () => {
+      const dummyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+
+      const uploadRes = await request(app)
+        .post('/api/reunioes/upload-imagem')
+        .attach('imagem', dummyPng, 'folha_chamada.png');
+      const imagemUrl = uploadRes.body.imagem_url;
+
+      const r = await request(app).post('/api/reunioes').send({
+        data: '2026-11-20',
+        horario: '10:00',
+        numero: 10,
+        tipo: 'ORDINARIA',
+        colegiado_id: colegiadoId,
+        folha_frequencia_url: imagemUrl,
+      });
+
+      const presencasRes = await request(app).post(`/api/reunioes/${r.body.id}/presencas`).send({
+        folha_frequencia_url: imagemUrl,
+        presencas: [
+          { docente_id: docenteAId, status: 'PRESENTE' },
+          { docente_id: docenteBId, status: 'FALTA' },
+          { docente_id: docenteCId, status: 'JUSTIFICADA', justificativa: 'Licença médica' },
+        ],
+      });
+
+      expect(presencasRes.status).toBe(200);
+      expect(presencasRes.body.folha_frequencia_url).toBe(imagemUrl);
+
+      // Consulta os detalhes da reunião e confirma que a folha pertence à reunião
+      const getRes = await request(app).get(`/api/reunioes/${r.body.id}`);
+      expect(getRes.status).toBe(200);
+      expect(getRes.body.folha_frequencia_url).toBe(imagemUrl);
+
+      // Verifica presenças: apenas status e dados da reunião, sem campos redundantes de imagem
+      expect(getRes.body.presencas).toHaveLength(3);
+      const pA = getRes.body.presencas.find((p) => p.docente_id === docenteAId);
+      expect(pA.status).toBe('PRESENTE');
+      expect(pA).not.toHaveProperty('imagem_url');
+      expect(pA).not.toHaveProperty('comprovante_url');
+
+      const pC = getRes.body.presencas.find((p) => p.docente_id === docenteCId);
+      expect(pC.status).toBe('JUSTIFICADA');
+      expect(pC.justificativa).toBe('Licença médica');
+
+      // Valida que o schema da tabela presenca não possui colunas de imagem
+      const colunasPresenca = await pool.query(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = 'presenca'"
+      );
+      const nomesColunas = colunasPresenca.rows.map((r) => r.column_name);
+      expect(nomesColunas).not.toContain('imagem_url');
+      expect(nomesColunas).not.toContain('comprovante_url');
+    });
+  });
 });

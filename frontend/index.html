@@ -70,6 +70,13 @@
           <h3 class="action-title">Relatórios</h3>
         </div>
       </button>
+
+      <!-- 4. COLEGIADOS E DOCENTES -->
+      <button id="btnNavCadastros" class="action-card-btn" role="tab" aria-selected="false" aria-controls="sectionCadastros" type="button">
+        <div>
+          <h3 class="action-title">Colegiados &amp; Docentes</h3>
+        </div>
+      </button>
     </nav>
 
     <!-- ÁREA DE CONTEÚDO DAS TABS (ASSUMEM A TELA PRINCIPAL) -->
@@ -82,35 +89,27 @@
           <h3 class="section-heading">Cadastrar Frequência de Reunião</h3>
         </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+      <div class="frequencia-options-grid">
         
         <!-- Opção A: Leitura Automática via OCR Local -->
-        <div style="border: 1px solid var(--border-color); padding: 1.5rem; border-radius: var(--radius-md); background-color: var(--bg-surface-alt);">
-          <h4 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary-blue);">Importar Folha via OCR</h4>
-          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
-            Envie a foto ou digitalização da folha de presença (ex: modelo UFPB). O sistema reconhecerá o cabeçalho e presenças automaticamente.
+        <div id="cardDropOcr" class="option-card option-card-alt">
+          <h4 class="option-card-title">Importar Imagem Presença</h4>
+          <p class="option-card-desc">
+            Selecione uma imagem (.png, .jpg) ou documento escaneado da ata para leitura automática de presenças via OCR.
           </p>
-          
-          <form id="formOcrUpload" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 0.75rem;">
-            <input type="file" id="inputOcrFile" accept="image/*,.pdf" style="font-size: 0.85rem; padding: 0.5rem; border: 1px dashed var(--border-color); background: var(--bg-surface);">
-            <div style="display: flex; gap: 0.5rem;">
-              <button id="btnProcessarOcr" class="action-card-btn" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem; width: auto;">
-                Processar Imagem OCR
-              </button>
-              <button id="btnTestarImagemExemplo" class="btn-secondary" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem;">
-                Carregar Exemplo UFPB (teste1.png)
-              </button>
-            </div>
-          </form>
+          <div class="option-card-actions">
+            <input type="file" id="inputOcrFile" accept="image/*,.pdf" class="visually-hidden" />
+            <button id="btnProcessarOcr" class="action-card-btn btn-processar-action" type="button" onclick="document.getElementById('inputOcrFile').click()">
+              Selecionar e Processar Imagem
+            </button>
+            <span id="ocrStatusMsg" class="ocr-status-feedback"></span>
+          </div>
         </div>
 
         <!-- Opção B: Lançamento Manual -->
-        <div style="border: 1px solid var(--border-color); padding: 1.5rem; border-radius: var(--radius-md); background-color: var(--bg-surface);">
-          <h4 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary-blue);">Nova Reunião e Chamada Manual</h4>
-          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
-            Cadastre a data, número e pauta de uma reunião para realizar a chamada nominal manualmente na tela.
-          </p>
-          <button id="btnNovaReuniaoManual" class="action-card-btn" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem; width: auto;">
+        <div class="option-card">
+          <h4 class="option-card-title">Nova Reunião</h4>
+          <button id="btnNovaReuniaoManual" class="action-card-btn btn-nova-reuniao-action" type="button">
             Criar Nova Reunião &rarr;
           </button>
         </div>
@@ -118,35 +117,130 @@
       </div>
 
       <!-- Área de Prévia e Conferência do OCR -->
-      <div id="painelConferenciaOcr" style="display: none; border-top: 2px solid var(--border-color); padding-top: 1.5rem;">
-        <h4 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem;">Conferência de Leitura OCR</h4>
+      <div id="painelConferenciaOcr" class="ocr-conferencia-section hidden">
+        <h4 class="ocr-conferencia-heading">Conferência de Leitura OCR</h4>
         
-        <div id="alertaNaoEncontrados" class="alert-box-warning" style="display: none;">
-          <strong>Atenção:</strong> Foram detectados nomes ou SIAPEs que não constam no cadastro do colegiado. Revise-os abaixo para evitar falsos positivos antes de gravar a ata.
+        <!-- Barra de Metadados da Reunião (Data, Horário, Número, Colegiado, Tipo) -->
+        <div class="ocr-metadata-toolbar">
+          <div class="ocr-metadata-toolbar-title">
+            Dados da Reunião
+          </div>
+          <div class="ocr-metadata-grid">
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="ocrReuniaoNumero">Número:</label>
+              <input type="number" id="ocrReuniaoNumero" class="filtro-field-input" min="1" placeholder="Ex: 31" required />
+            </div>
+
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="ocrReuniaoTipo">Tipo:</label>
+              <select id="ocrReuniaoTipo" class="filtro-field-input">
+                <option value="ORDINARIA">Ordinária</option>
+                <option value="EXTRAORDINARIA">Extraordinária</option>
+              </select>
+            </div>
+
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="ocrReuniaoData">Data:</label>
+              <input type="text" id="ocrReuniaoData" class="filtro-field-input" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off" required />
+            </div>
+
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="ocrReuniaoHorario">Horário:</label>
+              <input type="time" id="ocrReuniaoHorario" class="filtro-field-input" required />
+            </div>
+
+            <div class="filtro-form-group ocr-field-colegiado">
+              <div class="colegiado-label-row">
+                <label class="filtro-field-label" for="ocrReuniaoColegiado">Colegiado:</label>
+                <span id="badgeStatusColegiado" class="badge-text badge-falta hidden">Não Cadastrado</span>
+              </div>
+              <div class="colegiado-input-row">
+                <select id="ocrReuniaoColegiado" class="filtro-field-input" required>
+                  <option value="">Carregando colegiados...</option>
+                </select>
+                <button type="button" id="btnAdicionarColegiadoOcr" class="btn-secondary btn-add-colegiado-action hidden" title="Cadastrar colegiado lido na ata">
+                  + Adicionar Colegiado
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="table-responsive">
-          <table class="table-minimal">
-            <thead>
-              <tr>
-                <th>Servidor / Docente</th>
-                <th>SIAPE</th>
-                <th>Status Sugerido</th>
-                <th>Justificativa</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody id="tbodyOcrConferencia">
-              <!-- Linhas populadas dinamicamente -->
-            </tbody>
-          </table>
+        <div id="alertaNaoEncontrados" class="alert-box-warning hidden">
+          <strong>Atenção:</strong> Foram detectados nomes ou SIAPEs que não constam no cadastro do colegiado. Revise-os abaixo para evitar falsos positivos antes de gravar a presença.
         </div>
 
-        <div style="margin-top: 1.25rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
-          <button id="btnCancelarOcr" class="btn-secondary" type="button">Descartar</button>
-          <button id="btnConfirmarAtaOcr" class="action-card-btn" type="button" style="padding: 0.65rem 1.25rem; font-size: 0.9rem; width: auto;">
-            Confirmar e Gravar Ata
-          </button>
+        <!-- Barra de Ações em Lote para Docentes Não Cadastrados -->
+        <div id="barraAcoesDocentesOcr" class="ocr-batch-toolbar hidden">
+          <div class="ocr-batch-left">
+            <span class="ocr-batch-title">Docentes Não Cadastrados:</span>
+            <span id="badgeContadorNaoCadastrados" class="badge-text badge-falta">0 pendentes</span>
+          </div>
+          <div class="ocr-batch-right">
+            <label class="ocr-batch-checkbox-label" for="chkMarcarTodosOcr">
+              <input type="checkbox" id="chkMarcarTodosOcr" checked />
+              <span>Marcar todos</span>
+            </label>
+            <button type="button" id="btnAdicionarDocentesLote" class="btn-batch-add-docentes">
+              + Adicionar Docentes
+            </button>
+          </div>
+        </div>
+
+        <!-- Layout Lado a Lado: Imagem do Documento vs Tabela de Conferência -->
+        <div class="ocr-split-view">
+          
+          <!-- Coluna 1: Visualizador da Imagem Escaneada -->
+          <div class="ocr-image-viewer-card">
+            <div class="ocr-image-viewer-header">
+              <span class="ocr-image-viewer-title">
+                <svg class="ocr-icon-doc" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5"/>
+                  <polyline points="21 15 16 10 5 21"/>
+                </svg>
+                Folha Escaneada
+              </span>
+              <div class="ocr-zoom-controls">
+                <button type="button" id="btnZoomOutOcr" class="btn-zoom" title="Diminuir zoom">-</button>
+                <span id="labelZoomOcr" class="zoom-level-text">100%</span>
+                <button type="button" id="btnZoomInOcr" class="btn-zoom" title="Aumentar zoom">+</button>
+                <button type="button" id="btnResetZoomOcr" class="btn-zoom-reset" title="Ajustar à tela">Ajustar</button>
+              </div>
+            </div>
+            
+            <div id="ocrImageScrollWrapper" class="ocr-image-scroll-wrapper">
+              <img id="imgPreviaOcr" src="" alt="Folha de frequência OCR" class="ocr-preview-img" />
+            </div>
+          </div>
+
+          <!-- Coluna 2: Tabela de Conferência Editável -->
+          <div class="table-responsive ocr-table-wrapper">
+            <table class="table-minimal">
+              <thead>
+                <tr>
+                  <th class="th-servidor-docente">Servidor / Docente</th>
+                  <th class="th-siape-num">SIAPE</th>
+                  <th class="th-status-col">Status</th>
+                  <th class="th-justificativa-col">Justificativa</th>
+                  <th class="th-acoes-col">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyOcrConferencia">
+                <!-- Linhas populadas dinamicamente -->
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+
+        <div class="ocr-footer-actions">
+          <div class="ocr-footer-actions-inner">
+            <button id="btnCancelarOcr" class="btn-secondary" type="button">Descartar</button>
+            <button id="btnConfirmarAtaOcr" class="action-card-btn btn-confirmar-presencas" type="button">
+              Confirmar e Gravar presenças
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -173,7 +267,7 @@
           </thead>
           <tbody id="tbodyListaReunioes">
             <tr>
-              <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Carregando reuniões...</td>
+              <td colspan="6" class="table-state-cell">Carregando reuniões...</td>
             </tr>
           </tbody>
         </table>
@@ -189,16 +283,16 @@
       </div>
 
       <!-- Filtro por Período -->
-      <div style="display: flex; gap: 1rem; align-items: flex-end; margin-bottom: 1.5rem; background: var(--bg-surface-alt); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); flex-wrap: wrap;">
-        <div>
-          <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Data Início:</label>
-          <input type="date" id="filtroDataInicio" value="2026-01-01" style="padding: 0.45rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+      <div class="filtros-toolbar">
+        <div class="filtro-form-group">
+          <label class="filtro-field-label">Data Início:</label>
+          <input type="date" id="filtroDataInicio" value="2026-01-01" class="filtro-field-input">
         </div>
-        <div>
-          <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Data Fim:</label>
-          <input type="date" id="filtroDataFim" value="2026-12-31" style="padding: 0.45rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+        <div class="filtro-form-group">
+          <label class="filtro-field-label">Data Fim:</label>
+          <input type="date" id="filtroDataFim" value="2026-12-31" class="filtro-field-input">
         </div>
-        <button id="btnFiltrarRelatorio" class="btn-secondary" type="button" style="padding: 0.45rem 1rem;">
+        <button id="btnFiltrarRelatorio" class="btn-secondary btn-filtrar-action" type="button">
           Filtrar Período
         </button>
       </div>
@@ -221,10 +315,136 @@
           </thead>
           <tbody id="tbodyRelatorioIndices">
             <tr>
-              <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 2rem;">Carregando indicadores...</td>
+              <td colspan="9" class="table-state-cell">Carregando indicadores...</td>
             </tr>
           </tbody>
         </table>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SEÇÃO 4: GESTÃO DE COLEGIADOS E DOCENTES
+         ==================================================================== -->
+    <section id="sectionCadastros" class="view-section" role="tabpanel" aria-labelledby="btnNavCadastros">
+      <div class="section-title-bar">
+        <h3 class="section-heading">Gestão de Colegiados e Docentes</h3>
+      </div>
+
+      <div class="cadastros-container">
+        
+        <!-- CARD 1: GERENCIAR COLEGIADOS -->
+        <div class="gestao-card">
+          <div class="gestao-card-header">
+            <h4 class="gestao-card-title">Colegiados</h4>
+          </div>
+
+          <!-- Formulário inline para novo colegiado -->
+          <form id="formNovoColegiado" class="gestao-form-inline">
+            <div class="form-group-flex">
+              <input type="text" id="inputNomeColegiado" class="filtro-field-input" placeholder="Nome do Colegiado ou Departamento (ex: DRPAS)" required maxlength="255">
+              <button type="submit" class="btn-gestao-action btn-primary" id="btnSalvarColegiado">
+                + Novo Colegiado
+              </button>
+            </div>
+          </form>
+
+          <!-- Tabela de Colegiados -->
+          <div class="table-responsive gestao-table-wrapper">
+            <table class="table-minimal">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Nome do Colegiado</th>
+                  <th>Docentes Vinculados</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyListaColegiados">
+                <tr>
+                  <td colspan="4" class="table-state-cell">Carregando colegiados...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- CARD 2: GERENCIAR DOCENTES -->
+        <div class="gestao-card">
+          <div class="gestao-card-header">
+            <div class="gestao-title-group">
+              <h4 class="gestao-card-title">Docentes</h4>
+              <span id="badgeTotalDocentesGestao" class="badge-alerta badge-sucesso">0 docentes</span>
+            </div>
+            <button id="btnToggleFormDocente" class="btn-gestao-action btn-primary" type="button">
+              + Novo Docente
+            </button>
+          </div>
+
+          <!-- Formulário Retrátil para Cadastrar / Editar Docente -->
+          <div id="cardFormDocente" class="docente-form-card hidden">
+            <div class="docente-form-header">
+              <h5 id="tituloFormDocente" class="docente-form-title">Cadastrar Novo Docente</h5>
+              <button id="btnFecharFormDocente" class="btn-close-form" type="button" aria-label="Fechar formulário">&times;</button>
+            </div>
+            <form id="formDocenteGestao">
+              <input type="hidden" id="inputDocenteId" value="">
+              <div class="docente-form-grid">
+                <div class="filtro-form-group">
+                  <label class="filtro-field-label" for="inputDocenteNome">Nome Completo *</label>
+                  <input type="text" id="inputDocenteNome" class="filtro-field-input" placeholder="Ex: Prof. Dr. Fulano de Tal" required maxlength="255">
+                </div>
+                <div class="filtro-form-group">
+                  <label class="filtro-field-label" for="inputDocenteSiape">SIAPE</label>
+                  <input type="text" id="inputDocenteSiape" class="filtro-field-input" placeholder="Ex: 1234567" maxlength="50">
+                </div>
+                <div class="filtro-form-group">
+                  <label class="filtro-field-label" for="selectDocenteColegiado">Colegiado Vinculado</label>
+                  <select id="selectDocenteColegiado" class="filtro-field-input">
+                    <option value="">(Sem colegiado vinculado)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="docente-form-actions">
+                <button type="button" id="btnCancelarDocente" class="btn-secondary btn-gestao-action">Cancelar</button>
+                <button type="submit" id="btnSalvarDocente" class="btn-primary btn-gestao-action">Salvar Docente</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Filtros de Busca -->
+          <div class="gestao-filtros-row">
+            <div class="filtro-form-group filtro-busca-nome">
+              <label class="filtro-field-label" for="filtroDocenteBusca">Buscar por Nome ou SIAPE:</label>
+              <input type="text" id="filtroDocenteBusca" class="filtro-field-input" placeholder="Digite para pesquisar...">
+            </div>
+            <div class="filtro-form-group filtro-busca-col">
+              <label class="filtro-field-label" for="filtroDocenteColegiado">Filtrar por Colegiado:</label>
+              <select id="filtroDocenteColegiado" class="filtro-field-input">
+                <option value="">Todos os colegiados</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Tabela de Docentes -->
+          <div class="table-responsive gestao-table-wrapper">
+            <table class="table-minimal">
+              <thead>
+                <tr>
+                  <th>Nome Completo</th>
+                  <th>SIAPE</th>
+                  <th>Colegiado</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyListaDocentes">
+                <tr>
+                  <td colspan="4" class="table-state-cell">Carregando docentes...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
       </div>
     </section>
     </div> <!-- .tabs-container -->

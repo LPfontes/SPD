@@ -4,9 +4,10 @@ import ocrController, { uploadMiddleware } from '../controllers/ocrController.js
 
 const router = Router();
 
-// OCR de Folha de Frequência
+// OCR e Upload de Imagens de Presença/Ata
 router.post('/ocr-frequencia', uploadMiddleware, ocrController.processarFrequencia);
 router.post('/ocr-texto', ocrController.processarTextoBruto);
+router.post('/upload-imagem', uploadMiddleware, ocrController.uploadImagem);
 
 router.post('/', reunioesController.create);
 router.get('/', reunioesController.list);

@@ -6,16 +6,24 @@ import reunioesRoutes from './routes/reunioesRoutes.js';
 import indicesRoutes from './routes/indicesRoutes.js';
 import relatoriosRoutes from './routes/relatoriosRoutes.js';
 
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const uploadsDir = path.join(__dirname, '../uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+// Servir uploads de imagens e folhas de presença/atas
+app.use('/uploads', express.static(uploadsDir));
 // Servir frontend se hospedado em conjunto com o backend
 app.use(express.static(path.join(__dirname, '../../frontend')));
 

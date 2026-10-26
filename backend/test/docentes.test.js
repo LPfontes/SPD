@@ -91,25 +91,25 @@ describe('CRUD de Docentes (US1)', () => {
       expect(Number(resIndice.rows[0].taxa_assiduidade_geral)).toBe(0);
     });
 
-    it('deve falhar com 400 se campos obrigatórios estiverem ausentes', async () => {
+    it('deve falhar com 400 se o nome estiver ausente', async () => {
       // Sem nome
       const semNome = await request(app)
         .post('/api/docentes')
         .send({ siape: '7654321', colegiado_id: colegiadoId });
       expect(semNome.status).toBe(400);
       expect(semNome.body).toHaveProperty('error');
+    });
 
-      // Sem SIAPE
-      const semSiape = await request(app)
+    it('deve permitir cadastro sem valor (null) para SIAPE e colegiado caso não informados', async () => {
+      const response = await request(app)
         .post('/api/docentes')
-        .send({ nome: 'Prof. Ada Lovelace', colegiado_id: colegiadoId });
-      expect(semSiape.status).toBe(400);
+        .send({ nome: 'Prof. Sem Siape e Colegiado' });
 
-      // Sem colegiado_id
-      const semColegiado = await request(app)
-        .post('/api/docentes')
-        .send({ nome: 'Prof. Ada Lovelace', siape: '7654321' });
-      expect(semColegiado.status).toBe(400);
+      expect(response.status).toBe(201);
+      expect(response.body).toHaveProperty('id');
+      expect(response.body.nome).toBe('Prof. Sem Siape e Colegiado');
+      expect(response.body.siape).toBeNull();
+      expect(response.body.colegiado_id).toBeNull();
     });
 
     it('deve rejeitar cadastro com SIAPE duplicado com status 409 (Conflict)', async () => {

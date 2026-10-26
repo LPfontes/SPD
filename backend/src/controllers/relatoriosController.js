@@ -34,20 +34,31 @@ export const relatoriosController = {
         SELECT 
           d.id AS docente_id,
           d.nome,
+          d.nome AS docente_nome,
           d.siape,
+          d.siape AS docente_siape,
           d.colegiado_id,
-          c.nome AS colegiado_nome,
+          COALESCE(c.nome, 'Sem Colegiado') AS colegiado_nome,
           COUNT(p.id)::int AS total_reunioes_periodo,
+          COUNT(p.id)::int AS total_reunioes,
           COUNT(CASE WHEN p.status = 'PRESENTE' THEN 1 END)::int AS total_presencas_periodo,
+          COUNT(CASE WHEN p.status = 'PRESENTE' THEN 1 END)::int AS total_presencas,
           COUNT(CASE WHEN p.status = 'FALTA' THEN 1 END)::int AS total_faltas_periodo,
+          COUNT(CASE WHEN p.status = 'FALTA' THEN 1 END)::int AS total_faltas,
           COUNT(CASE WHEN p.status = 'JUSTIFICADA' THEN 1 END)::int AS total_justificadas_periodo,
+          COUNT(CASE WHEN p.status = 'JUSTIFICADA' THEN 1 END)::int AS total_justificadas,
           CASE 
             WHEN COUNT(p.id) > 0 
             THEN ROUND((COUNT(CASE WHEN p.status = 'PRESENTE' THEN 1 END)::numeric / COUNT(p.id)::numeric) * 100, 2)
             ELSE 0.00 
-          END AS taxa_assiduidade_periodo
+          END AS taxa_assiduidade_periodo,
+          CASE 
+            WHEN COUNT(p.id) > 0 
+            THEN ROUND((COUNT(CASE WHEN p.status = 'PRESENTE' THEN 1 END)::numeric / COUNT(p.id)::numeric) * 100, 2)
+            ELSE 0.00 
+          END AS taxa_assiduidade_geral
         FROM docente d
-        JOIN colegiado c ON d.colegiado_id = c.id
+        LEFT JOIN colegiado c ON d.colegiado_id = c.id
         JOIN presenca p ON p.docente_id = d.id
         JOIN reuniao r ON p.reuniao_id = r.id
         WHERE r.status = 'CONCLUIDA'

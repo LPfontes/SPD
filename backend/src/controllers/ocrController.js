@@ -1,5 +1,33 @@
 import multer from 'multer';
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import { fileURLToPath } from 'url';
 import { processarImagemFrequencia, extrairCabecalho, extrairLinhasDocentes, reconciliarComBanco, normalizarTexto } from '../services/ocrService.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const uploadsDir = path.join(__dirname, '../../uploads');
+
+export function salvarArquivoUpload(buffer, originalname, mimetype, prefixo = 'presenca') {
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+
+  let extensao = '.png';
+  if (mimetype === 'image/jpeg') extensao = '.jpg';
+  else if (mimetype === 'image/webp') extensao = '.webp';
+  else if (originalname) {
+    const ext = path.extname(originalname);
+    if (ext) extensao = ext.toLowerCase();
+  }
+
+  const filename = `${prefixo}_${Date.now()}_${crypto.randomBytes(6).toString('hex')}${extensao}`;
+  const filePath = path.join(uploadsDir, filename);
+  fs.writeFileSync(filePath, buffer);
+
+  return `/uploads/${filename}`;
+}
 
 // Configuração do multer com armazenamento em memória (RAM) para processamento rápido
 const upload = multer({
@@ -30,7 +58,7 @@ export const uploadMiddleware = (req, res, next) => {
 export const ocrController = {
   /**
    * POST /api/reunioes/ocr-frequencia
-   * Recebe o arquivo da folha de frequência, executa o OCR local e retorna os dados reconciliados
+   * Recebe o arquivo da folha de frequência/presença, executa o OCR local, salva a imagem no backend e retorna os dados reconciliados
    */
   async processarFrequencia(req, res) {
     if (!req.file) {
@@ -47,11 +75,21 @@ export const ocrController = {
     const colegiadoIdNum = colegiado_id ? Number(colegiado_id) : null;
 
     try {
+      // Salva a imagem da folha de presença/frequência no backend
+      let imagemUrl = null;
+      try {
+        imagemUrl = salvarArquivoUpload(req.file.buffer, req.file.originalname, req.file.mimetype, 'folha_presenca');
+      } catch (errUpload) {
+        console.warn('Aviso: Não foi possível gravar imagem no disco:', errUpload.message);
+      }
+
       // Processa a imagem usando o motor Tesseract.js local
       const resultado = await processarImagemFrequencia(req.file.buffer, colegiadoIdNum);
 
       return res.status(200).json({
         sucesso: true,
+        folha_frequencia_url: imagemUrl,
+        imagem_url: imagemUrl,
         cabecalho: resultado.cabecalho,
         presencas: resultado.presencas,
         reconhecidos: resultado.reconhecidos,
@@ -66,6 +104,28 @@ export const ocrController = {
         error: 'Falha ao processar imagem da folha de frequência com OCR.',
         detalhes: err.message,
       });
+    }
+  },
+
+  /**
+   * POST /api/reunioes/upload-imagem
+   * Endpoint direto para upload e salvamento de imagem no servidor
+   */
+  async uploadImagem(req, res) {
+    if (!req.file) {
+      return res.status(400).json({ error: 'Nenhum arquivo enviado. Envie o campo "imagem".' });
+    }
+
+    try {
+      const imagemUrl = salvarArquivoUpload(req.file.buffer, req.file.originalname, req.file.mimetype);
+      return res.status(200).json({
+        sucesso: true,
+        imagem_url: imagemUrl,
+        filename: path.basename(imagemUrl),
+      });
+    } catch (err) {
+      console.error('Erro no upload de imagem:', err);
+      return res.status(500).json({ error: 'Erro ao salvar arquivo no servidor.', detalhes: err.message });
     }
   },
 

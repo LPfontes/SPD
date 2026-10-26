@@ -34,33 +34,41 @@ export const docentesController = {
         }
       }
 
-      if (!nome || !siape || !finalColegiadoId) {
+      if (!nome || !nome.trim()) {
         await client.query('ROLLBACK');
         return res.status(400).json({
-          error: 'Campos obrigatórios ausentes: nome, siape e colegiado (selecionado ou novo) são obrigatórios.',
+          error: 'O campo nome é obrigatório.',
         });
       }
 
       // Se colegiado_id foi passado numericamente, verifica se existe
-      const resCol = await client.query('SELECT id FROM colegiado WHERE id = $1', [finalColegiadoId]);
-      if (resCol.rows.length === 0) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'Colegiado informado não encontrado.' });
+      if (finalColegiadoId) {
+        const resCol = await client.query('SELECT id FROM colegiado WHERE id = $1', [finalColegiadoId]);
+        if (resCol.rows.length === 0) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'Colegiado informado não encontrado.' });
+        }
       }
 
-      // Verifica duplicidade de SIAPE
-      const resSiape = await client.query('SELECT id FROM docente WHERE siape = $1', [siape]);
-      if (resSiape.rows.length > 0) {
-        await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'Já existe um docente cadastrado com este SIAPE.' });
+      // Verifica duplicidade de SIAPE caso tenha sido informado
+      const siapeFinal = siape && siape.toString().trim() && siape.toString().trim() !== '-'
+        ? siape.toString().trim()
+        : null;
+
+      if (siapeFinal) {
+        const resSiape = await client.query('SELECT id FROM docente WHERE siape = $1', [siapeFinal]);
+        if (resSiape.rows.length > 0) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'Já existe um docente cadastrado com este SIAPE.' });
+        }
       }
 
-      // Insere o docente
+      // Insere o docente (siape e colegiado_id sem valor caso não informados)
       const resDocente = await client.query(
         `INSERT INTO docente (nome, siape, colegiado_id)
          VALUES ($1, $2, $3)
          RETURNING id, nome, siape, colegiado_id, created_at, updated_at`,
-        [nome.trim(), siape.trim(), finalColegiadoId]
+        [nome.trim(), siapeFinal, finalColegiadoId || null]
       );
       const novoDocente = resDocente.rows[0];
 
@@ -103,7 +111,7 @@ export const docentesController = {
           d.created_at, 
           d.updated_at
         FROM docente d
-        JOIN colegiado c ON d.colegiado_id = c.id
+        LEFT JOIN colegiado c ON d.colegiado_id = c.id
         WHERE 1=1
       `;
       const params = [];
@@ -151,7 +159,7 @@ export const docentesController = {
            d.created_at, 
            d.updated_at
          FROM docente d
-         JOIN colegiado c ON d.colegiado_id = c.id
+         LEFT JOIN colegiado c ON d.colegiado_id = c.id
          WHERE d.id = $1`,
         [docenteId]
       );
@@ -276,30 +284,36 @@ export const docentesController = {
   async confirmarDocenteOcr(req, res) {
     const { nome, siape, colegiado_id, reuniao_id, status_presenca, justificativa } = req.body;
 
-    if (!nome || !colegiado_id) {
-      return res.status(400).json({ error: 'Campos nome e colegiado_id são obrigatórios.' });
+    if (!nome || !nome.trim()) {
+      return res.status(400).json({ error: 'O campo nome é obrigatório.' });
     }
 
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
 
-      // Verifica se o colegiado existe
-      const checkCol = await client.query('SELECT id, nome FROM colegiado WHERE id = $1', [colegiado_id]);
-      if (checkCol.rows.length === 0) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'Colegiado informado não encontrado.' });
+      // Verifica se o colegiado existe (se informado)
+      let finalColegiadoId = colegiado_id ? Number(colegiado_id) : null;
+      if (finalColegiadoId) {
+        const checkCol = await client.query('SELECT id, nome FROM colegiado WHERE id = $1', [finalColegiadoId]);
+        if (checkCol.rows.length === 0) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'Colegiado informado não encontrado.' });
+        }
       }
 
-      // Gera SIAPE temporário se não houver no OCR (ex: servidor com traço '-')
+      // SIAPE opcional: se vazio ou traço, armazena como null
       let siapeFinal = siape ? siape.toString().trim() : null;
       if (!siapeFinal || siapeFinal === '-') {
-        siapeFinal = `TEMP-${Date.now().toString().slice(-6)}`;
+        siapeFinal = null;
       }
 
       // Se o docente já existir com esse SIAPE, reutiliza-o para evitar falso positivo duplicado
       let docenteId;
-      const checkSiape = await client.query('SELECT id, nome, siape FROM docente WHERE siape = $1', [siapeFinal]);
+      let checkSiape = { rows: [] };
+      if (siapeFinal) {
+        checkSiape = await client.query('SELECT id, nome, siape FROM docente WHERE siape = $1', [siapeFinal]);
+      }
       if (checkSiape.rows.length > 0) {
         docenteId = checkSiape.rows[0].id;
       } else {
@@ -307,7 +321,7 @@ export const docentesController = {
           `INSERT INTO docente (nome, siape, colegiado_id)
            VALUES ($1, $2, $3)
            RETURNING id, nome, siape, colegiado_id, created_at`,
-          [nome.trim(), siapeFinal, colegiado_id]
+          [nome.trim(), siapeFinal, finalColegiadoId]
         );
         docenteId = resDoc.rows[0].id;
 
@@ -341,14 +355,27 @@ export const docentesController = {
       const docFinal = await pool.query(
         `SELECT d.*, c.nome AS colegiado_nome
          FROM docente d
-         JOIN colegiado c ON d.colegiado_id = c.id
+         LEFT JOIN colegiado c ON d.colegiado_id = c.id
          WHERE d.id = $1`,
         [docenteId]
       );
 
+      const docente = docFinal.rows[0] || {
+        id: docenteId,
+        nome: nome.trim(),
+        siape: siapeFinal,
+        colegiado_id: finalColegiadoId,
+        colegiado_nome: null,
+      };
+
       return res.status(201).json({
         mensagem: 'Docente confirmado e cadastrado com sucesso a partir do OCR.',
-        docente: docFinal.rows[0],
+        docente: docente,
+        id: docente.id,
+        nome: docente.nome,
+        siape: docente.siape,
+        colegiado_id: docente.colegiado_id,
+        colegiado_nome: docente.colegiado_nome,
       });
     } catch (err) {
       await client.query('ROLLBACK');

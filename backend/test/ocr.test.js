@@ -5,6 +5,8 @@ import pool, { initDatabase, closeDatabase } from '../src/db/index.js';
 import {
   extrairCabecalho,
   extrairLinhasDocentes,
+  limparNomeOcr,
+  repararNumeroOrdemOcr,
   repararSiapeOcr,
   reconciliarComBanco,
   normalizarTexto,
@@ -341,6 +343,52 @@ TÉCNICO EM CUIDADOS DE IDOSOS Liana Oliveira Biam - 1761550
       expect(resultado[0].siape_lido).toBe('707226');
       expect(resultado[1].nome_lido).toBe('Maria Aparecida Tavares Fialho Bezerra');
       expect(resultado[1].siape_lido).toBe('50269');
+    });
+
+    it('deve remover delimitadores verticais (|) dos nomes extraídos do OCR', () => {
+      const linhasComPipe = [
+        '02 | Ângela Amorim de Araújo 25260118',
+        '03 | Anna Cláudia Freire de Araújo Patrício 1048500',
+        '05 | Betânia Maria Pereira dos Santos 23007873 AFASTAMENTO',
+        '| 10 | Ivanilda Lacerda Pedrosa | 14205471 |',
+      ];
+      const resultado = extrairLinhasDocentes(linhasComPipe);
+
+      expect(resultado).toHaveLength(4);
+      expect(resultado[0].nome_lido).toBe('Ângela Amorim de Araújo');
+      expect(resultado[0].siape_lido).toBe('25260118');
+      expect(resultado[1].nome_lido).toBe('Anna Cláudia Freire de Araújo Patrício');
+      expect(resultado[2].nome_lido).toBe('Betânia Maria Pereira dos Santos');
+      expect(resultado[3].nome_lido).toBe('Ivanilda Lacerda Pedrosa');
+      expect(resultado[3].siape_lido).toBe('14205471');
+
+      // Teste direto da função utilitária limparNomeOcr
+      expect(limparNomeOcr('| Ângela Amorim de Araújo')).toBe('Ângela Amorim de Araújo');
+      expect(limparNomeOcr('| Anna Cláudia Freire de Araújo Patrício |')).toBe('Anna Cláudia Freire de Araújo Patrício');
+      expect(limparNomeOcr('  Verbena Santos Araújo  ')).toBe('Verbena Santos Araújo');
+    });
+
+    it('deve remover infecção da coluna de numeração ruidosa (Ol, O8, 01) do nome', () => {
+      const linhasComRuidoNumerico = [
+        'Ol Andréa Mendes Araújo 17467132',
+        'O8 Flavia Danielli Martins Lima 1356768',
+      ];
+      const resultado = extrairLinhasDocentes(linhasComRuidoNumerico);
+
+      expect(resultado).toHaveLength(2);
+      expect(resultado[0].ordem).toBe(1);
+      expect(resultado[0].nome_lido).toBe('Andréa Mendes Araújo');
+      expect(resultado[0].siape_lido).toBe('17467132');
+
+      expect(resultado[1].ordem).toBe(8);
+      expect(resultado[1].nome_lido).toBe('Flavia Danielli Martins Lima');
+      expect(resultado[1].siape_lido).toBe('1356768');
+
+      // Teste direto da função utilitária limparNomeOcr com infecção numérica
+      expect(limparNomeOcr('Ol Andréa Mendes Araújo')).toBe('Andréa Mendes Araújo');
+      expect(limparNomeOcr('O8 Flavia Danielli Martins Lima')).toBe('Flavia Danielli Martins Lima');
+      expect(limparNomeOcr('01 Andréa Mendes Araújo')).toBe('Andréa Mendes Araújo');
+      expect(limparNomeOcr('Olívia Castro')).toBe('Olívia Castro');
     });
 
     it('decomporTabelaEmPartes deve decompor a tabela em partes e células por linha', async () => {
