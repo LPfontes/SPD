@@ -6,6 +6,7 @@ import {
   extrairCabecalho,
   extrairLinhasDocentes,
   reconciliarComBanco,
+  normalizarTexto,
 } from '../src/services/ocrService.js';
 
 describe('Serviço de OCR e Processamento de Frequência (src/services/ocrService.js)', () => {
@@ -116,6 +117,75 @@ describe('Serviço de OCR e Processamento de Frequência (src/services/ocrServic
 
       // Docente com traço '-' -> FALTA
       expect(resultado[4].status_sugerido).toBe('FALTA');
+    });
+
+    it('deve processar o conjunto completo oficial de 25 docentes e 2 TAEs fornecido pelo usuário', () => {
+      const textoOficial = `
+N. NOME   SIAPE ASSINATURA      
+01 Andréa Mendes Araújo 17467132  
+02 Ângela Amorim de Araújo 25260118  
+03 Anna Cláudia Freire de Araújo Patrício 1048500  
+04 Anne Karoline Cândido Araújo 1063380  
+05 Betânia Maria Pereira dos Santos 23007873 AFASTAMENTO 
+06 Eugênio de Carvalho Saraiva 1226923  
+07 Fernanda Maria Chianca da Silva 22226989  
+08 Flavia Danielli Martins Lima 1356768  
+09 Gracimary Alves Teixeira 1839262  
+10 Ivanilda Lacerda Pedrosa 14205471  
+11 Ismênia Mangueira Soares 2675125  
+12 Jairo de Pontes Gomes 2638277  
+13 Joana Darc Lyra Batista 1135972  
+14 Juliana Nunes Abath Cananéa  - 
+15 Kalina Costa de Oliveira Dias 1562296  
+16 Marcella Costa Souto Duarte 30466608  
+17 Márcia Rique Carício 17342046  
+18 Márcia Virgínia Di Lorenzo Florêncio 24727926  
+19 Maria Aparecida Tavares Fialho Bezerra 50269  
+20 Mariza de Oliveira Pinheiro 707226  
+21 Marisa Demarzo 1303611  
+22 Nathalia Costa Gonzaga Saraiva 1173648  
+23 Sandra Cristina Moraes de Souza 1739342   
+24 Simone Helena dos Santos Oliveira 1222702   
+25 Verbena  Santos Araújo 1056859  
+ 
+TÉCNICOS-ADMINISTRATIVO  NOME/SIAPE ASSINATURA TÉCNICO EM ENFERMAGEM Aline Paiva Feitosa  - 1759079  
+TÉCNICO EM CUIDADOS DE IDOSOS Liana Oliveira Biam - 1761550
+      `;
+
+      const linhas = normalizarTexto(textoOficial);
+      const resultado = extrairLinhasDocentes(linhas);
+
+      expect(resultado.length).toBe(27); // 25 docentes + 2 TAEs
+
+      // Primeiro docente
+      expect(resultado[0].nome_lido).toBe('Andréa Mendes Araújo');
+      expect(resultado[0].siape_lido).toBe('17467132');
+
+      // Betânia: AFASTAMENTO -> JUSTIFICADA
+      const betania = resultado.find((d) => d.siape_lido === '23007873');
+      expect(betania).toBeDefined();
+      expect(betania.status_sugerido).toBe('JUSTIFICADA');
+      expect(betania.justificativa).toBe('AFASTAMENTO');
+
+      // Juliana (sem número siape, apenas traço '-')
+      const juliana = resultado.find((d) => d.nome_lido.includes('Juliana Nunes'));
+      expect(juliana).toBeDefined();
+      expect(juliana.siape_lido).toBeNull();
+      expect(juliana.status_sugerido).toBe('FALTA');
+
+      // Verbena (último docente da lista regular)
+      const verbena = resultado.find((d) => d.siape_lido === '1056859');
+      expect(verbena).toBeDefined();
+      expect(verbena.nome_lido).toBe('Verbena Santos Araújo');
+
+      // TAEs
+      const aline = resultado.find((d) => d.siape_lido === '1759079');
+      expect(aline).toBeDefined();
+      expect(aline.nome_lido).toBe('Aline Paiva Feitosa');
+
+      const liana = resultado.find((d) => d.siape_lido === '1761550');
+      expect(liana).toBeDefined();
+      expect(liana.nome_lido).toBe('Liana Oliveira Biam');
     });
   });
 

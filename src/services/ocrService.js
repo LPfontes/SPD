@@ -72,46 +72,94 @@ export function extrairCabecalho(textoBruto) {
 export function extrairLinhasDocentes(linhasTexto) {
   const docentesEncontrados = [];
 
-  for (const linha of linhasTexto) {
-    // Procura por um padrão de SIAPE com 5 a 8 dígitos (padrão federal brasileiro)
-    const matchSiape = linha.match(/\b(\d{5,8})\b/);
-    if (!matchSiape) continue;
+  for (let linha of linhasTexto) {
+    if (!linha || linha.trim().length === 0) continue;
 
-    const siape = matchSiape[1];
-    const indexSiape = linha.indexOf(siape);
-
-    // O que vem antes do SIAPE geralmente é o número de ordem e o nome
-    const antesSiape = linha.substring(0, indexSiape).trim();
-    // Remove numeração inicial caso exista (ex: "01 Andréa Mendes" -> "Andréa Mendes")
-    const nomeLimpo = antesSiape.replace(/^\d+[\s\.\-]+/, '').trim();
-
-    // O que vem após o SIAPE é a coluna de assinatura / observação
-    const aposSiape = linha.substring(indexSiape + siape.length).trim().toUpperCase();
-
-    let statusSugerido = 'FALTA';
-    let justificativa = null;
-
-    // Verifica palavras-chave de justificativa
-    if (/AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO/i.test(aposSiape)) {
-      statusSugerido = 'JUSTIFICADA';
-      if (/AFASTAMENTO/i.test(aposSiape)) justificativa = 'AFASTAMENTO';
-      else if (/LICEN/i.test(aposSiape)) justificativa = 'LICENÇA';
-      else if (/ATESTADO/i.test(aposSiape)) justificativa = 'ATESTADO MÉDICO';
-      else justificativa = aposSiape;
-    } else if (aposSiape.length > 0 && aposSiape !== '-' && aposSiape !== '.') {
-      // Se houver caracteres ou representação de assinatura/rubrica
-      statusSugerido = 'PRESENTE';
-    } else {
-      statusSugerido = 'FALTA';
+    // Ignora linhas de cabeçalho puro de colunas
+    if (/^\s*(?:N\.?\s+)?NOME\s+(?:SIAPE|NOME\/SIAPE)\s+ASSINATURA/i.test(linha)) {
+      continue;
     }
 
-    if (nomeLimpo.length >= 3) {
+    // Caso especial: linha fundida contendo "TÉCNICOS-ADMINISTRATIVO ... TÉCNICO EM ENFERMAGEM ..."
+    if (linha.includes('TÉCNICO EM ENFERMAGEM') && linha.includes('TÉCNICO')) {
+      const idx = linha.indexOf('TÉCNICO EM ENFERMAGEM');
+      if (idx > 0) {
+        linha = linha.substring(idx);
+      }
+    }
+
+    // 1. Padrão com número de ordem no início: "01 Andréa Mendes Araújo 17467132 [ASSINATURA]"
+    // ou "14 Juliana Nunes Abath Cananéa  - "
+    const matchComNumero = linha.match(/^\s*(\d{1,2})\s+([A-Za-zÀ-ÿ\s\.\-]+?)\s+(?:(\d{5,8})|(-))\s*(.*)$/);
+
+    if (matchComNumero) {
+      const numOrdem = parseInt(matchComNumero[1], 10);
+      const nomeLimpo = matchComNumero[2].trim().replace(/\s+/g, ' ');
+      const siape = matchComNumero[3] || null;
+      const aposSiape = (matchComNumero[5] || '').trim().toUpperCase();
+
+      let statusSugerido = 'FALTA';
+      let justificativa = null;
+
+      if (/AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO/i.test(aposSiape)) {
+        statusSugerido = 'JUSTIFICADA';
+        if (/AFASTAMENTO/i.test(aposSiape)) justificativa = 'AFASTAMENTO';
+        else if (/LICEN/i.test(aposSiape)) justificativa = 'LICENÇA';
+        else if (/ATESTADO/i.test(aposSiape)) justificativa = 'ATESTADO MÉDICO';
+        else justificativa = aposSiape;
+      } else if (aposSiape.length > 0 && aposSiape !== '-' && aposSiape !== '.') {
+        statusSugerido = 'PRESENTE';
+      }
+
       docentesEncontrados.push({
+        ordem: numOrdem,
         nome_lido: nomeLimpo,
         siape_lido: siape,
         status_sugerido: statusSugerido,
         justificativa,
       });
+      continue;
+    }
+
+    // 2. Padrão para Técnicos Administrativos ou linhas sem número de ordem
+    // Ex: "TÉCNICO EM ENFERMAGEM Aline Paiva Feitosa  - 1759079"
+    // ou "TÉCNICO EM CUIDADOS DE IDOSOS Liana Oliveira Biam - 1761550"
+    const matchSiape = linha.match(/\b(\d{5,8})\b/);
+    if (matchSiape) {
+      const siape = matchSiape[1];
+      const indexSiape = linha.indexOf(siape);
+      let antesSiape = linha.substring(0, indexSiape).trim();
+
+      // Remove prefixos de cargo conhecidos sem consumir o nome do servidor
+      antesSiape = antesSiape.replace(
+        /^(?:TÉCNICO\s+(?:EM\s+)?(?:ENFERMAGEM|CUIDADOS\s+DE\s+IDOSOS|[A-Za-zÀ-ÿ]+(?:\s+DE\s+[A-Za-zÀ-ÿ]+)?)|REPRESENTANTE\s+DISCENTE)\s*[-–_\|]*\s*/i,
+        ''
+      );
+      antesSiape = antesSiape.replace(/^TÉCNICO\s+/i, '');
+      antesSiape = antesSiape.replace(/[-–_\|]+$/, '').trim();
+      const nomeLimpo = antesSiape.replace(/^\d+[\s\.\-]+/, '').trim().replace(/\s+/g, ' ');
+
+      const aposSiape = linha.substring(indexSiape + siape.length).trim().toUpperCase();
+
+      let statusSugerido = 'FALTA';
+      let justificativa = null;
+
+      if (/AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO/i.test(aposSiape)) {
+        statusSugerido = 'JUSTIFICADA';
+        justificativa = /AFASTAMENTO/i.test(aposSiape) ? 'AFASTAMENTO' : aposSiape;
+      } else if (aposSiape.length > 0 && aposSiape !== '-' && aposSiape !== '.') {
+        statusSugerido = 'PRESENTE';
+      }
+
+      if (nomeLimpo.length >= 3) {
+        docentesEncontrados.push({
+          ordem: null,
+          nome_lido: nomeLimpo,
+          siape_lido: siape,
+          status_sugerido: statusSugerido,
+          justificativa,
+        });
+      }
     }
   }
 
