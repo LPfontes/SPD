@@ -930,13 +930,21 @@ async function carregarHistoricoReunioes() {
       return;
     }
 
-    tbody.innerHTML = reunioes.map((r) => `
+    tbody.innerHTML = reunioes.map((r) => {
+      const presentes = r.total_presentes !== undefined && r.total_presentes !== null ? Number(r.total_presentes) : 0;
+      const total = r.total_convocados !== undefined && r.total_convocados !== null 
+        ? Number(r.total_convocados) 
+        : Number(r.total_docentes_colegiado || 0);
+
+      const horarioFormatado = r.horario ? ` às ${escapeHtml(r.horario.toString().slice(0, 5))}` : '';
+
+      return `
       <tr>
         <td><strong>#${r.numero}</strong></td>
         <td><span class="badge-text ${r.tipo === 'EXTRAORDINARIA' ? 'badge-risco' : 'badge-presente'}">${escapeHtml(r.tipo)}</span></td>
-        <td>${formatarData(r.data)}</td>
+        <td>${formatarData(r.data)}${horarioFormatado}</td>
         <td><span class="badge-text ${r.status === 'CONCLUIDA' ? 'badge-presente' : 'badge-justificada'}">${escapeHtml(r.status)}</span></td>
-        <td>${r.total_presentes || 0} / ${r.total_convocados || 0}</td>
+        <td><strong>${presentes}</strong> / <strong>${total}</strong></td>
         <td>
           <div class="table-actions-cell">
             ${(r.folha_frequencia_url || r.imagem_ata_url) ? `
@@ -956,7 +964,8 @@ async function carregarHistoricoReunioes() {
           </div>
         </td>
       </tr>
-    `).join('');
+      `;
+    }).join('');
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="6" class="table-error-cell">${err.message}</td></tr>`;
   }

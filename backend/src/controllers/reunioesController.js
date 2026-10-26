@@ -81,6 +81,30 @@ export const reunioesController = {
           r.ata_url,
           r.ata_conteudo,
           COALESCE(r.folha_frequencia_url, r.imagem_ata_url) AS imagem_ata_url,
+          (
+            SELECT COUNT(*)::int 
+            FROM presenca p 
+            WHERE p.reuniao_id = r.id AND p.status = 'PRESENTE'
+          ) AS total_presentes,
+          GREATEST(
+            (SELECT COUNT(*)::int FROM presenca p WHERE p.reuniao_id = r.id),
+            (SELECT COUNT(*)::int FROM docente d WHERE d.colegiado_id = r.colegiado_id)
+          ) AS total_convocados,
+          (
+            SELECT COUNT(*)::int 
+            FROM presenca p 
+            WHERE p.reuniao_id = r.id AND p.status = 'FALTA'
+          ) AS total_faltas,
+          (
+            SELECT COUNT(*)::int 
+            FROM presenca p 
+            WHERE p.reuniao_id = r.id AND p.status = 'JUSTIFICADA'
+          ) AS total_justificadas,
+          (
+            SELECT COUNT(*)::int 
+            FROM docente d 
+            WHERE d.colegiado_id = r.colegiado_id
+          ) AS total_docentes_colegiado,
           r.created_at, 
           r.updated_at
         FROM reuniao r
@@ -171,16 +195,29 @@ export const reunioesController = {
 
       const presencas = presencasRes.rows;
 
+      // Busca a quantidade de docentes membros do colegiado
+      const docentesColRes = await pool.query(
+        'SELECT COUNT(*)::int AS total FROM docente WHERE colegiado_id = $1',
+        [reuniao.colegiado_id]
+      );
+      const totalDocentesColegiado = docentesColRes.rows[0]?.total || 0;
+      const totalConvocados = Math.max(presencas.length, totalDocentesColegiado);
+      const presentesCount = presencas.filter((p) => p.status === 'PRESENTE').length;
+
       // Calcula o quórum
       const quorum = {
-        total: presencas.length,
-        presentes: presencas.filter((p) => p.status === 'PRESENTE').length,
+        total: totalConvocados,
+        total_convocados: totalConvocados,
+        total_docentes_colegiado: totalDocentesColegiado,
+        presentes: presentesCount,
         faltas: presencas.filter((p) => p.status === 'FALTA').length,
         justificadas: presencas.filter((p) => p.status === 'JUSTIFICADA').length,
       };
 
       return res.status(200).json({
         ...reuniao,
+        total_presentes: presentesCount,
+        total_convocados: totalConvocados,
         quorum,
         presencas,
       });

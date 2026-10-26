@@ -265,12 +265,16 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
       expect(resAgendadas.status).toBe(200);
       expect(resAgendadas.body.length).toBe(1);
       expect(resAgendadas.body[0].numero).toBe(10);
+      expect(resAgendadas.body[0].total_presentes).toBe(0);
+      expect(resAgendadas.body[0].total_convocados).toBeGreaterThanOrEqual(1);
 
       // Filtro por CONCLUIDA
       const resConcluidas = await request(app).get('/api/reunioes?status=CONCLUIDA');
       expect(resConcluidas.status).toBe(200);
       expect(resConcluidas.body.length).toBe(1);
       expect(resConcluidas.body[0].numero).toBe(9);
+      expect(resConcluidas.body[0].total_presentes).toBe(1);
+      expect(resConcluidas.body[0].total_convocados).toBeGreaterThanOrEqual(1);
     });
   });
 
