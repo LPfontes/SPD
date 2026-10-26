@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const cssPath = path.resolve(__dirname, '../../frontend/css/style.css');
+const cssPath = path.resolve(__dirname, '../../frontend/css/agenda.css');
 
 describe('Fase 2 - Estilos CSS da Agenda, Calendário e Modais', () => {
   const cssContent = fs.readFileSync(cssPath, 'utf-8');

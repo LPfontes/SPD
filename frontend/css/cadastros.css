@@ -1,0 +1,207 @@
+/* ==========================================================================
+   SPD - GESTÃO DE COLEGIADOS, DOCENTES E AÇÕES EM MASSA
+   ========================================================================== */
+
+.cadastros-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.gestao-card {
+  background-color: var(--bg-surface);
+  padding: 1rem 1rem;
+}
+
+.gestao-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.gestao-card-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--primary-blue);
+  margin: 0;
+}
+
+[data-theme="dark"] .gestao-card-title {
+  color: #93c5fd;
+}
+
+.gestao-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gestao-form-inline {
+  margin-bottom: 1.25rem;
+}
+
+.form-group-flex {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  max-width: 720px;
+}
+
+.form-group-flex input {
+  flex: 1;
+}
+
+.btn-gestao-action {
+  white-space: nowrap;
+  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* Card Expansível de Formulário de Docente */
+.docente-form-card {
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+  animation: fadeIn 0.2s ease;
+}
+
+.docente-form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.docente-form-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0;
+}
+
+.btn-close-form {
+  background: transparent;
+  border: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0.2rem 0.5rem;
+}
+
+.btn-close-form:hover {
+  color: var(--text-main);
+}
+
+.docente-form-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1.5fr;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 850px) {
+  .docente-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.docente-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+/* Filtros de Busca de Docentes */
+.gestao-filtros-row {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.filtro-busca-nome {
+  flex: 1.5;
+  min-width: 240px;
+}
+
+.filtro-busca-col {
+  flex: 1;
+  min-width: 200px;
+}
+
+.gestao-table-wrapper {
+  margin-top: 0.5rem;
+}
+
+/* Barra de Edição e Ações em Massa (Docentes) */
+.barra-massa-docentes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--primary-blue);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.85rem;
+  transition: all 0.2s ease;
+}
+
+[data-theme="dark"] .barra-massa-docentes {
+  background-color: #1e293b;
+  border-color: #3b82f6;
+}
+
+.massa-info-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.massa-hint {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.massa-actions-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.massa-colegiado-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.select-massa {
+  min-width: 200px;
+  max-width: 260px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.82rem;
+}
+
+.btn-massa-action {
+  padding: 0.38rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}

@@ -1,0 +1,30 @@
+/* ==========================================================================
+   SPD - RELATÓRIOS ANALÍTICOS E INDICADORES DE ASSIDUIDADE
+   ========================================================================== */
+
+/* Barra de Filtros de Relatório por Período */
+.filtros-toolbar {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-end;
+  margin-bottom: 1rem;
+  background-color: var(--bg-surface-alt);
+  padding: 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  flex-wrap: wrap;
+}
+
+.btn-filtrar-action {
+  padding: 0.45rem 1rem;
+}
+
+/* Indicadores de Risco na Tabela Analítica */
+.td-critica-risco {
+  font-weight: 700;
+  color: var(--accent-amber);
+}
+
+.td-consecutivas {
+  font-weight: 700;
+}

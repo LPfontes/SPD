@@ -1,0 +1,540 @@
+/* ==========================================================================
+   SPD - FREQUÊNCIA, OCR, VISUALIZADOR DE DOCUMENTOS E CONFERÊNCIA
+   ========================================================================== */
+
+/* Alerta de Falsos Positivos */
+.alert-box-warning {
+  background-color: #ffebeb;
+  border: 1px solid #fd8a8a;
+  padding: 1rem 1rem;
+  border-radius: var(--radius-sm);
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+}
+
+[data-theme="dark"] .alert-box-warning {
+  background-color: #2b1704;
+}
+
+/* Opções de Cadastro de Frequência */
+.frequencia-options-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+@media (max-width: 768px) {
+  .frequencia-options-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.option-card {
+  border: 1px solid var(--border-color);
+  padding: 1.5rem;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.option-card-alt {
+  background-color: var(--bg-surface-alt);
+}
+
+.option-card.drag-over {
+  border-color: var(--primary-blue);
+  background-color: var(--bg-surface);
+}
+
+.option-card-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+  color: var(--primary-blue);
+}
+
+[data-theme="dark"] .option-card-title {
+  color: #93c5fd;
+}
+
+.option-card-desc {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-bottom: 1rem;
+}
+
+.option-card-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btn-processar-action {
+  padding: 0.65rem 1.25rem;
+  font-size: 0.85rem;
+  width: auto;
+  cursor: pointer;
+}
+
+.btn-nova-reuniao-action {
+  padding: 0.65rem 1rem;
+  font-size: 0.85rem;
+  width: auto;
+}
+
+.ocr-status-feedback {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--primary-blue);
+}
+
+[data-theme="dark"] .ocr-status-feedback {
+  color: #93c5fd;
+}
+
+/* Painel de Conferência OCR */
+.ocr-conferencia-section {
+  border-top: 2px solid var(--border-color);
+  padding-top: 1.5rem;
+  padding-bottom: 5.5rem; /* Espaço para não sobrepor o rodapé fixo de ações */
+}
+
+.ocr-conferencia-heading {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+
+.ocr-icon-doc {
+  vertical-align: -2px;
+  margin-right: 6px;
+}
+
+/* Larguras e Alinhamentos das Colunas da Tabela OCR */
+.th-servidor-docente {
+  min-width: 240px;
+}
+
+.th-siape-num {
+  width: 125px;
+}
+
+.th-status-col {
+  width: 145px;
+}
+
+.th-justificativa-col {
+  min-width: 170px;
+}
+
+.th-acoes-col {
+  width: 155px;
+  text-align: center;
+}
+
+/* Painel OCR Split View */
+.ocr-split-view {
+  display: grid;
+  grid-template-columns: 0.8fr 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 1200px) {
+  .ocr-split-view {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ocr-image-viewer-card {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-alt);
+  padding: 0.75rem;
+  overflow: hidden;
+  position: sticky;
+  top: 85px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.ocr-image-viewer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.6rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.ocr-image-viewer-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--primary-blue);
+  display: flex;
+  align-items: center;
+}
+
+[data-theme="dark"] .ocr-image-viewer-title {
+  color: #93c5fd;
+}
+
+.ocr-zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.btn-zoom,
+.btn-zoom-reset {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-zoom:hover,
+.btn-zoom-reset:hover {
+  background: var(--bg-surface-alt);
+  border-color: var(--primary-blue);
+}
+
+.zoom-level-text {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  min-width: 42px;
+  text-align: center;
+}
+
+.ocr-image-scroll-wrapper {
+  min-height: 380px;
+  overflow: auto;
+  background-color: #1e1e24;
+  border-radius: var(--radius-sm);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 1rem;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.ocr-preview-img {
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  transition: transform 0.15s ease-out;
+  transform: scale(var(--zoom-scale, 1));
+  transform-origin: top center;
+  cursor: zoom-in;
+  user-select: none;
+  border-radius: 2px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.ocr-table-wrapper {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+}
+
+/* Barra de Metadados da Reunião OCR */
+.ocr-metadata-toolbar {
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.ocr-metadata-toolbar-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--primary-blue);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.75rem;
+}
+
+[data-theme="dark"] .ocr-metadata-toolbar-title {
+  color: #93c5fd;
+}
+
+.ocr-metadata-grid {
+  display: grid;
+  grid-template-columns: 110px 150px 160px 130px 1fr;
+  gap: 0.85rem;
+  align-items: flex-end;
+}
+
+@media (max-width: 1024px) {
+  .ocr-metadata-grid {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+}
+
+.ocr-field-colegiado {
+  min-width: 280px;
+}
+
+.colegiado-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.25rem;
+  gap: 0.5rem;
+}
+
+.colegiado-input-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.colegiado-input-row select {
+  flex: 1;
+}
+
+.btn-add-colegiado-action {
+  padding: 0.45rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border-color: var(--primary-blue);
+  color: var(--primary-blue);
+  cursor: pointer;
+  background-color: transparent;
+}
+
+[data-theme="dark"] .btn-add-colegiado-action {
+  border-color: #93c5fd;
+  color: #93c5fd;
+}
+
+/* Ações em Lote para Docentes Detectados */
+.ocr-batch-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.ocr-batch-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ocr-batch-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.ocr-batch-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.ocr-batch-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.825rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text-main);
+  user-select: none;
+}
+
+.ocr-batch-checkbox-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary-blue);
+  cursor: pointer;
+}
+
+.btn-batch-add-docentes {
+  background-color: var(--primary-blue);
+  color: #ffffff;
+  border: 1px solid var(--primary-blue);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.9rem;
+  font-size: 0.825rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: all 0.2s ease;
+}
+
+.btn-batch-add-docentes:hover:not(:disabled) {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.btn-batch-add-docentes:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+[data-theme="dark"] .btn-batch-add-docentes {
+  background-color: #2563eb;
+  border-color: #2563eb;
+}
+
+/* Célula de Ações com Checkbox e Botão Excluir */
+.action-cell-container {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.chk-docente-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--primary-blue);
+  cursor: pointer;
+  user-select: none;
+}
+
+[data-theme="dark"] .chk-docente-label {
+  color: #93c5fd;
+}
+
+.chk-docente-adicionar {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary-blue);
+  cursor: pointer;
+}
+
+.btn-excluir-docente-ocr {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-red);
+  background-color: transparent;
+  color: var(--accent-red);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-excluir-docente-ocr:hover {
+  background-color: var(--accent-red);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .btn-excluir-docente-ocr {
+  border-color: #f87171;
+  color: #f87171;
+}
+
+[data-theme="dark"] .btn-excluir-docente-ocr:hover {
+  background-color: #ef4444;
+  color: #ffffff;
+}
+
+/* Estilos de Linhas e Células da Tabela Dinâmica */
+.tr-docente-novo {
+  background-color: var(--bg-surface-alt);
+}
+
+.input-ocr-nome-novo {
+  font-weight: 600;
+  color: var(--primary-blue);
+}
+
+[data-theme="dark"] .input-ocr-nome-novo {
+  color: #93c5fd;
+}
+
+.input-ocr-nome-registrado {
+  font-weight: 600;
+}
+
+.badge-tag-status {
+  font-size: 0.65rem;
+  margin-top: 0.35rem;
+  display: inline-block;
+}
+
+.btn-add-docente-action {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.8rem;
+  border-color: var(--primary-blue);
+  color: var(--primary-blue);
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .btn-add-docente-action {
+  border-color: #93c5fd;
+  color: #93c5fd;
+}
+
+.badge-reconhecido-tag {
+  display: inline-block;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.75rem;
+}
+
+/* Barra de Ações Fixa na Parte Inferior */
+.ocr-footer-actions {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  background-color: var(--bg-surface);
+  border-top: 2px solid var(--border-color);
+  padding: 0.85rem 1.5rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="dark"] .ocr-footer-actions {
+  background-color: var(--bg-surface);
+  border-top-color: var(--border-dark);
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.45);
+}
+
+.ocr-footer-actions-inner {
+  width: 100%;
+  max-width: var(--container-max-width);
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.btn-confirmar-presencas {
+  padding: 0.65rem 1.25rem;
+  font-size: 1rem;
+  width: auto;
+}
