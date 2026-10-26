@@ -150,7 +150,7 @@ body {
   flex: 1;
   width: 100%;
   margin: 0 auto;
-  padding: 1rem 1rem;
+  padding: 1rem 2rem;
 }
 
 /* Painel Hero de Abertura */
@@ -190,9 +190,9 @@ body {
    ========================================================================== */
 .hero-actions-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
-  margin-bottom: 1rem;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
   width: 100%;
 }
 
@@ -847,7 +847,7 @@ body {
 
 .btn-confirmar-presencas {
   padding: 0.65rem 1.25rem;
-  font-size: 0.9rem;
+  font-size: 1rem;
   width: auto;
 }
 
@@ -855,7 +855,7 @@ body {
 .table-state-cell {
   text-align: center;
   color: var(--text-muted);
-  padding: 2rem;
+  padding: 1rem;
 }
 
 .table-error-cell {
@@ -870,7 +870,7 @@ body {
   display: flex;
   gap: 1rem;
   align-items: flex-end;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
   background-color: var(--bg-surface-alt);
   padding: 1rem;
   border-radius: var(--radius-sm);
@@ -1183,15 +1183,12 @@ body {
 .cadastros-container {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1rem;
 }
 
 .gestao-card {
   background-color: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 1.25rem 1.5rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  padding: 1rem 1rem;
 }
 
 .gestao-card-header {
@@ -1199,9 +1196,9 @@ body {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-  padding-bottom: 0.75rem;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+  padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--border-color);
 }
 
@@ -1219,7 +1216,7 @@ body {
 .gestao-title-group {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 .gestao-form-inline {
@@ -1228,7 +1225,7 @@ body {
 
 .form-group-flex {
   display: flex;
-  gap: 0.75rem;
+  gap: 0.5rem;
   align-items: center;
   max-width: 720px;
 }
@@ -1239,7 +1236,7 @@ body {
 
 .btn-gestao-action {
   white-space: nowrap;
-  padding: 0.55rem 1.1rem;
+  padding: 0.5rem 1rem;
   font-size: 0.85rem;
   font-weight: 600;
   border-radius: var(--radius-sm);
@@ -1536,4 +1533,4 @@ tr.row-selected {
 
 [data-theme="dark"] tr.row-selected {
   background-color: rgba(59, 130, 246, 0.18) !important;
-}
+}

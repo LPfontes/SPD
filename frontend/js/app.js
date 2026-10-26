@@ -941,7 +941,7 @@ async function carregarHistoricoReunioes() {
       return `
       <tr>
         <td><strong>#${r.numero}</strong></td>
-        <td><span class="badge-text ${r.tipo === 'EXTRAORDINARIA' ? 'badge-risco' : 'badge-presente'}">${escapeHtml(r.tipo)}</span></td>
+        <td><span class="badge-text ">${escapeHtml(r.tipo)}</span></td>
         <td>${formatarData(r.data)}${horarioFormatado}</td>
         <td><span class="badge-text ${r.status === 'CONCLUIDA' ? 'badge-presente' : 'badge-justificada'}">${escapeHtml(r.status)}</span></td>
         <td><strong>${presentes}</strong> / <strong>${total}</strong></td>

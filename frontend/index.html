@@ -61,6 +61,13 @@
         </div>
       </button>
 
+      <!-- 3. AGENDA (CALENDÁRIO) -->
+      <button id="btnNavAgenda" class="action-card-btn" role="tab" aria-selected="false" aria-controls="sectionAgenda" type="button">
+        <div>
+          <h3 class="action-title">Agenda</h3>
+        </div>
+      </button>
+
       <!-- 3. RELATÓRIOS -->
       <button id="btnNavRelatorios" class="action-card-btn" role="tab" aria-selected="false" aria-controls="sectionRelatorios" type="button">
         <div>
@@ -82,10 +89,6 @@
            SEÇÃO 1: CADASTRAR FREQUÊNCIA (MANUAL E OCR)
            ==================================================================== -->
       <section id="sectionFrequencia" class="view-section active" role="tabpanel" aria-labelledby="btnNavFrequencia">
-        <div class="section-title-bar">
-          <h3 class="section-heading">Cadastrar Frequência de Reunião</h3>
-        </div>
-
       <div class="frequencia-options-grid">
         
         <!-- Opção A: Leitura Automática via OCR Local -->
@@ -246,9 +249,6 @@
          SEÇÃO 2: HISTÓRICO DE PRESENÇAS E REUNIÕES
          ==================================================================== -->
     <section id="sectionPresencas" class="view-section" role="tabpanel" aria-labelledby="btnNavPresencas">
-      <div class="section-title-bar">
-        <h3 class="section-heading">Histórico de Reuniões e Presenças</h3>
-      </div>
 
       <div class="table-responsive">
         <table class="table-minimal">
@@ -272,13 +272,52 @@
     </section>
 
     <!-- ====================================================================
+         SEÇÃO AGENDA: CALENDÁRIO MENSAL E GERENCIAMENTO DE REUNIÕES
+         ==================================================================== -->
+    <section id="sectionAgenda" class="view-section" role="tabpanel" aria-labelledby="btnNavAgenda">
+      <!-- Barra de Ferramentas da Agenda -->
+      <div class="agenda-toolbar">
+        <div class="agenda-nav-group">
+          <button type="button" id="btnAgendaMesAnterior" class="btn-secondary btn-agenda-nav" title="Mês Anterior">&larr; Anterior</button>
+          <button type="button" id="btnAgendaHoje" class="btn-secondary btn-agenda-hoje">Hoje</button>
+          <button type="button" id="btnAgendaMesProximo" class="btn-secondary btn-agenda-nav" title="Próximo Mês">Próximo &rarr;</button>
+          <h3 id="agendaTituloMesAno" class="agenda-mes-ano">Carregando...</h3>
+        </div>
+
+        <div class="agenda-actions-group">
+          <div class="agenda-filtro-group">
+            <label for="agendaFiltroColegiado" class="filtro-field-label">Colegiado:</label>
+            <select id="agendaFiltroColegiado" class="filtro-field-input select-agenda-filtro">
+              <option value="">Todos os Colegiados</option>
+            </select>
+          </div>
+          <button type="button" id="btnAgendaNovaReuniao" class="btn-primary btn-nova-reuniao-agenda">
+            + Nova Reunião
+          </button>
+        </div>
+      </div>
+
+      <!-- Grade do Calendário -->
+      <div class="calendar-wrapper">
+        <div class="calendar-weekdays-header">
+          <div class="calendar-weekday">Dom</div>
+          <div class="calendar-weekday">Seg</div>
+          <div class="calendar-weekday">Ter</div>
+          <div class="calendar-weekday">Qua</div>
+          <div class="calendar-weekday">Qui</div>
+          <div class="calendar-weekday">Sex</div>
+          <div class="calendar-weekday">Sáb</div>
+        </div>
+        <div id="gridDiasCalendario" class="calendar-grid">
+          <!-- Células geradas dinamicamente via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
          SEÇÃO 3: RELATÓRIOS E ALERTAS DE RISCO (US4, US5, US6)
          ==================================================================== -->
     <section id="sectionRelatorios" class="view-section" role="tabpanel" aria-labelledby="btnNavRelatorios">
-      <div class="section-title-bar">
-        <h3 class="section-heading">Relatórios Analíticos e Indicadores de Assiduidade</h3>
-      </div>
-
       <!-- Filtro por Período -->
       <div class="filtros-toolbar">
         <div class="filtro-form-group">
@@ -323,9 +362,6 @@
          SEÇÃO 4: GESTÃO DE COLEGIADOS E DOCENTES
          ==================================================================== -->
     <section id="sectionCadastros" class="view-section" role="tabpanel" aria-labelledby="btnNavCadastros">
-      <div class="section-title-bar">
-        <h3 class="section-heading">Gestão de Colegiados e Docentes</h3>
-      </div>
 
       <div class="cadastros-container">
         
@@ -475,6 +511,204 @@
     </div> <!-- .tabs-container -->
 
   </main>
+
+  <!-- ======================================================================
+       MODAIS DA AGENDA DE REUNIÕES
+       ====================================================================== -->
+
+  <!-- Modal 1: Criar / Agendar Nova Reunião -->
+  <div id="modalNovaReuniao" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tituloModalNovaReuniao">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h4 id="tituloModalNovaReuniao" class="modal-title">Nova Reunião de Colegiado</h4>
+        <button type="button" class="btn-close-modal" id="btnFecharModalNovaReuniao" aria-label="Fechar formulário">&times;</button>
+      </div>
+      <form id="formNovaReuniao">
+        <div class="modal-body">
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalNovaReuniaoColegiado">Colegiado *</label>
+            <select id="modalNovaReuniaoColegiado" class="filtro-field-input" required>
+              <option value="">Selecione o Colegiado...</option>
+            </select>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalNovaReuniaoNumero">Número da Reunião *</label>
+              <input type="number" id="modalNovaReuniaoNumero" class="filtro-field-input" min="1" placeholder="Ex: 31" required>
+            </div>
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalNovaReuniaoTipo">Tipo de Reunião *</label>
+              <select id="modalNovaReuniaoTipo" class="filtro-field-input" required>
+                <option value="ORDINARIA">Ordinária</option>
+                <option value="EXTRAORDINARIA">Extraordinária</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalNovaReuniaoData">Data *</label>
+              <input type="date" id="modalNovaReuniaoData" class="filtro-field-input" required>
+            </div>
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalNovaReuniaoHorario">Horário *</label>
+              <input type="time" id="modalNovaReuniaoHorario" class="filtro-field-input" required>
+            </div>
+          </div>
+
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalNovaReuniaoLocalLink">Local ou Link da Reunião</label>
+            <input type="text" id="modalNovaReuniaoLocalLink" class="filtro-field-input" placeholder="Ex: Sala de Reuniões 02 ou https://meet.google.com/xyz" maxlength="500">
+          </div>
+
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalNovaReuniaoPauta">Pauta / Deliberações</label>
+            <textarea id="modalNovaReuniaoPauta" class="filtro-field-input modal-textarea" rows="3" placeholder="Descreva os pontos principais de pauta a serem discutidos..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="btnCancelarNovaReuniao">Cancelar</button>
+          <button type="submit" class="btn-primary" id="btnSalvarNovaReuniao">Agendar Reunião</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Visualizar / Acessar Detalhes da Reunião -->
+  <div id="modalDetalhesReuniao" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detalheReuniaoTitulo">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-with-badge">
+          <h4 id="detalheReuniaoTitulo" class="modal-title">Reunião #0</h4>
+          <span id="detalheReuniaoStatusBadge" class="badge-text">AGENDADA</span>
+        </div>
+        <button type="button" class="btn-close-modal" id="btnFecharModalDetalhes" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="detalhes-info-grid">
+          <div class="detalhe-item">
+            <span class="detalhe-label">Colegiado:</span>
+            <span id="detalheReuniaoColegiado" class="detalhe-valor">-</span>
+          </div>
+          <div class="detalhe-item">
+            <span class="detalhe-label">Data e Horário:</span>
+            <span id="detalheReuniaoDataHora" class="detalhe-valor">-</span>
+          </div>
+          <div class="detalhe-item">
+            <span class="detalhe-label">Tipo:</span>
+            <span id="detalheReuniaoTipo" class="detalhe-valor">-</span>
+          </div>
+          <div class="detalhe-item">
+            <span class="detalhe-label">Local / Link:</span>
+            <span id="detalheReuniaoLocalLink" class="detalhe-valor">-</span>
+          </div>
+        </div>
+
+        <div class="detalhe-bloco">
+          <span class="detalhe-label">Pauta / Assuntos:</span>
+          <div id="detalheReuniaoPauta" class="modal-pauta-box">Nenhuma pauta registrada.</div>
+        </div>
+
+        <!-- Seção de Quórum / Documentos (quando houver presenças ou ata) -->
+        <div id="detalheReuniaoQuorumSection" class="detalhe-bloco hidden">
+          <span class="detalhe-label">Resumo de Quórum:</span>
+          <div class="modal-quorum-grid">
+            <div class="stat-mini-box">
+              <span class="stat-mini-label">Presentes</span>
+              <span id="detalheQuorumPresentes" class="stat-mini-valor">0</span>
+            </div>
+            <div class="stat-mini-box">
+              <span class="stat-mini-label">Faltas</span>
+              <span id="detalheQuorumFaltas" class="stat-mini-valor">0</span>
+            </div>
+            <div class="stat-mini-box">
+              <span class="stat-mini-label">Total Convocados</span>
+              <span id="detalheQuorumTotal" class="stat-mini-valor">0</span>
+            </div>
+          </div>
+          <div id="detalheReuniaoAnexos" class="detalhe-anexos-links"></div>
+        </div>
+      </div>
+      <div class="modal-footer modal-footer-space-between">
+        <button type="button" class="btn-danger" id="btnExcluirReuniaoDetalhes">Excluir Reunião</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn-secondary" id="btnFecharModalDetalhesRodape">Fechar</button>
+          <button type="button" class="btn-secondary" id="btnEditarReuniaoDetalhes">Editar</button>
+          <button type="button" class="btn-primary" id="btnLancarPresencasDetalhes">Lançar Presenças</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Editar Reunião Existente -->
+  <div id="modalEditarReuniao" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tituloModalEditar">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h4 id="tituloModalEditar" class="modal-title">Editar Reunião</h4>
+        <button type="button" class="btn-close-modal" id="btnFecharModalEditar" aria-label="Fechar formulário">&times;</button>
+      </div>
+      <form id="formEditarReuniao">
+        <input type="hidden" id="modalEditarReuniaoId" value="">
+        <div class="modal-body">
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalEditarReuniaoColegiado">Colegiado *</label>
+            <select id="modalEditarReuniaoColegiado" class="filtro-field-input" required>
+              <option value="">Selecione o Colegiado...</option>
+            </select>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalEditarReuniaoNumero">Número da Reunião *</label>
+              <input type="number" id="modalEditarReuniaoNumero" class="filtro-field-input" min="1" required>
+            </div>
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalEditarReuniaoTipo">Tipo de Reunião *</label>
+              <select id="modalEditarReuniaoTipo" class="filtro-field-input" required>
+                <option value="ORDINARIA">Ordinária</option>
+                <option value="EXTRAORDINARIA">Extraordinária</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalEditarReuniaoData">Data *</label>
+              <input type="date" id="modalEditarReuniaoData" class="filtro-field-input" required>
+            </div>
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalEditarReuniaoHorario">Horário *</label>
+              <input type="time" id="modalEditarReuniaoHorario" class="filtro-field-input" required>
+            </div>
+          </div>
+
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalEditarReuniaoStatus">Status da Reunião *</label>
+            <select id="modalEditarReuniaoStatus" class="filtro-field-input" required>
+              <option value="AGENDADA">Agendada</option>
+              <option value="CONCLUIDA">Concluída</option>
+              <option value="CANCELADA">Cancelada</option>
+            </select>
+          </div>
+
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalEditarReuniaoLocalLink">Local ou Link da Reunião</label>
+            <input type="text" id="modalEditarReuniaoLocalLink" class="filtro-field-input" maxlength="500">
+          </div>
+
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalEditarReuniaoPauta">Pauta / Deliberações</label>
+            <textarea id="modalEditarReuniaoPauta" class="filtro-field-input modal-textarea" rows="3"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="btnCancelarEditarReuniao">Cancelar</button>
+          <button type="submit" class="btn-primary" id="btnSalvarEdicaoReuniao">Salvar Alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Rodapé Minimalista -->
   <footer class="app-footer">
