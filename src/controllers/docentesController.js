@@ -1,4 +1,5 @@
 import pool from '../db/index.js';
+import { recalcularIndiceDocente } from '../services/indicesService.js';
 
 export const docentesController = {
   /**
@@ -264,6 +265,97 @@ export const docentesController = {
     } catch (err) {
       console.error('Erro ao excluir docente:', err);
       return res.status(500).json({ error: 'Erro interno ao excluir docente.' });
+    }
+  },
+
+  /**
+   * POST /api/docentes/confirmar-ocr
+   * Cadastra rapidamente um docente lido pelo OCR que não estava no banco,
+   * evitando falsos positivos e permitindo já lançar sua presença na reunião.
+   */
+  async confirmarDocenteOcr(req, res) {
+    const { nome, siape, colegiado_id, reuniao_id, status_presenca, justificativa } = req.body;
+
+    if (!nome || !colegiado_id) {
+      return res.status(400).json({ error: 'Campos nome e colegiado_id são obrigatórios.' });
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      // Verifica se o colegiado existe
+      const checkCol = await client.query('SELECT id, nome FROM colegiado WHERE id = $1', [colegiado_id]);
+      if (checkCol.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Colegiado informado não encontrado.' });
+      }
+
+      // Gera SIAPE temporário se não houver no OCR (ex: servidor com traço '-')
+      let siapeFinal = siape ? siape.toString().trim() : null;
+      if (!siapeFinal || siapeFinal === '-') {
+        siapeFinal = `TEMP-${Date.now().toString().slice(-6)}`;
+      }
+
+      // Se o docente já existir com esse SIAPE, reutiliza-o para evitar falso positivo duplicado
+      let docenteId;
+      const checkSiape = await client.query('SELECT id, nome, siape FROM docente WHERE siape = $1', [siapeFinal]);
+      if (checkSiape.rows.length > 0) {
+        docenteId = checkSiape.rows[0].id;
+      } else {
+        const resDoc = await client.query(
+          `INSERT INTO docente (nome, siape, colegiado_id)
+           VALUES ($1, $2, $3)
+           RETURNING id, nome, siape, colegiado_id, created_at`,
+          [nome.trim(), siapeFinal, colegiado_id]
+        );
+        docenteId = resDoc.rows[0].id;
+
+        // Inicializa o índice de faltas zerado
+        await client.query(
+          `INSERT INTO indice_faltas_docente (
+             docente_id, total_reunioes_convocadas, total_presencas,
+             total_faltas, total_justificadas, faltas_consecutivas_atuais,
+             atingiu_tres_faltas_historico, taxa_assiduidade_geral
+           ) VALUES ($1, 0, 0, 0, 0, 0, FALSE, 0.00)
+           ON CONFLICT (docente_id) DO NOTHING`,
+          [docenteId]
+        );
+      }
+
+      // Se informado reuniao_id e status_presenca, já registra a presença na ata
+      if (reuniao_id && status_presenca) {
+        await client.query(
+          `INSERT INTO presenca (docente_id, reuniao_id, status, justificativa)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (docente_id, reuniao_id)
+           DO UPDATE SET status = EXCLUDED.status, justificativa = EXCLUDED.justificativa`,
+          [docenteId, reuniao_id, status_presenca, justificativa || null]
+        );
+
+        await recalcularIndiceDocente(client, docenteId);
+      }
+
+      await client.query('COMMIT');
+
+      const docFinal = await pool.query(
+        `SELECT d.*, c.nome AS colegiado_nome
+         FROM docente d
+         JOIN colegiado c ON d.colegiado_id = c.id
+         WHERE d.id = $1`,
+        [docenteId]
+      );
+
+      return res.status(201).json({
+        mensagem: 'Docente confirmado e cadastrado com sucesso a partir do OCR.',
+        docente: docFinal.rows[0],
+      });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('Erro ao confirmar docente do OCR:', err);
+      return res.status(500).json({ error: 'Erro interno ao confirmar docente do OCR.' });
+    } finally {
+      client.release();
     }
   },
 };

@@ -263,6 +263,50 @@ TÉCNICO EM CUIDADOS DE IDOSOS Liana Oliveira Biam - 1761550
       expect(betania.status).toBe('JUSTIFICADA');
       expect(betania.justificativa).toBe('AFASTAMENTO');
       expect(betania.docente_id).toBe(docente2Id);
+
+      // Deve separar reconhecidos e nao_encontrados para a tela de conferência
+      expect(response.body.reconhecidos.length).toBe(2);
+      expect(response.body.nao_encontrados.length).toBe(0);
+    });
+
+    it('deve listar docentes lidos mas não encontrados no banco no array nao_encontrados para evitar falso positivo', async () => {
+      const payload = {
+        colegiado_id: colegiadoId,
+        texto: `
+          01 Andréa Mendes Araújo 17467132 Assinatura
+          99 Docente Desconhecido OCR 88887777 Assinatura
+        `,
+      };
+
+      const response = await request(app).post('/api/reunioes/ocr-texto').send(payload);
+
+      expect(response.status).toBe(200);
+      expect(response.body.total_reconhecidos).toBe(1);
+      expect(response.body.total_nao_encontrados).toBe(1);
+
+      // Verifica o docente não encontrado com a opção de adicionar
+      expect(response.body.nao_encontrados[0].nome_lido).toBe('Docente Desconhecido OCR');
+      expect(response.body.nao_encontrados[0].siape).toBe('88887777');
+      expect(response.body.nao_encontrados[0].cadastrado_no_sistema).toBe(false);
+    });
+
+    it('POST /api/docentes/confirmar-ocr - deve cadastrar o docente não encontrado no banco pelo OCR', async () => {
+      const response = await request(app).post('/api/docentes/confirmar-ocr').send({
+        nome: 'Prof. Adicionado Pelo OCR',
+        siape: '99887766',
+        colegiado_id: colegiadoId,
+      });
+
+      expect(response.status).toBe(201);
+      expect(response.body.docente).toHaveProperty('id');
+      expect(response.body.docente.nome).toBe('Prof. Adicionado Pelo OCR');
+      expect(response.body.docente.siape).toBe('99887766');
+
+      // Verifica que o índice de faltas foi inicializado
+      const indRes = await pool.query('SELECT * FROM indice_faltas_docente WHERE docente_id = $1', [
+        response.body.docente.id,
+      ]);
+      expect(indRes.rows.length).toBe(1);
     });
 
     it('POST /api/reunioes/ocr-frequencia - deve retornar 400 se nenhum arquivo for anexado', async () => {

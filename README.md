@@ -499,25 +499,28 @@ Módulo de processamento óptico **100% local (Tesseract.js)** para digitalizaç
         "data": "2026-10-16",
         "horario": "14:00"
       },
-      "presencas": [
+      "presencas": [...],
+      "reconhecidos": [
         {
           "docente_id": 1,
           "docente_nome": "Andréa Mendes Araújo",
           "siape": "17467132",
           "status": "PRESENTE",
-          "justificativa": null,
-          "cadastrado_no_sistema": true
-        },
-        {
-          "docente_id": 5,
-          "docente_nome": "Betânia Maria Pereira dos Santos",
-          "siape": "23007873",
-          "status": "JUSTIFICADA",
-          "justificativa": "AFASTAMENTO",
           "cadastrado_no_sistema": true
         }
       ],
-      "total_detectados": 2
+      "nao_encontrados": [
+        {
+          "docente_id": null,
+          "nome_lido": "Juliana Nunes Abath Cananéa",
+          "siape": null,
+          "status": "FALTA",
+          "cadastrado_no_sistema": false
+        }
+      ],
+      "total_detectados": 2,
+      "total_reconhecidos": 1,
+      "total_nao_encontrados": 1
     }
     ```
 
@@ -531,9 +534,31 @@ Módulo de processamento óptico **100% local (Tesseract.js)** para digitalizaç
   }
   ```
 
+#### 3. Confirmação / Cadastro de Docente Lido pelo OCR (Prevenção de Falsos Positivos)
+- **Método:** `POST /api/docentes/confirmar-ocr`
+- **Descrição:** Permite ao usuário cadastrar instantaneamente no banco um docente detectado pelo OCR que não foi encontrado na base, evitando falsos positivos e permitindo já lançar sua presença na reunião.
+- **Corpo da Requisição (JSON):**
+  ```json
+  {
+    "nome": "Juliana Nunes Abath Cananéa",
+    "siape": "3049581",
+    "colegiado_id": 1,
+    "reuniao_id": 10,
+    "status_presenca": "FALTA",
+    "justificativa": null
+  }
+  ```
+- **Respostas:**
+  - `201 Created`: Docente cadastrado, índice de faltas provisionado e presença vinculada à ata com recálculo imediato.
+
 ---
 
 ## 8. Histórico de Incrementos (Changelog)
+
+### [Etapa 2.4.1 - Prevenção de Falsos Positivos e Confirmação de Docente OCR] - 26/10/2026
+- **Prevenção de Falsos Positivos:** O retorno do OCR agora particiona explicitamente os membros em `reconhecidos` (docentes confirmados no banco) e `nao_encontrados` (nomes/SIAPEs lidos sem correspondência no banco).
+- **Cadastro Assistido:** Implementação do endpoint `POST /api/docentes/confirmar-ocr` com associação atômica de colegiado, provisionamento de índice e lançamento opcional de presença na reunião em andamento.
+- **Testes Automatizados:** Adicionados 4 testes para validação das listas e cadastro assistido, atingindo **52 testes automatizados** 100% aprovados.
 
 ### [Etapa 2.4 - OCR de Frequência] - 26/10/2026
 - **Motor OCR Local:** Implementação do serviço `src/services/ocrService.js` com motor Tesseract.js (100% offline, seguro e gratuito).

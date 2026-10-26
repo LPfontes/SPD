@@ -39,7 +39,11 @@ export const ocrController = {
         sucesso: true,
         cabecalho: resultado.cabecalho,
         presencas: resultado.presencas,
+        reconhecidos: resultado.reconhecidos,
+        nao_encontrados: resultado.nao_encontrados,
         total_detectados: resultado.total_detectados,
+        total_reconhecidos: resultado.total_reconhecidos,
+        total_nao_encontrados: resultado.total_nao_encontrados,
       });
     } catch (err) {
       console.error('Erro no processamento OCR de frequência:', err);
@@ -67,11 +71,18 @@ export const ocrController = {
       const itensLinhas = extrairLinhasDocentes(linhas);
       const presencas = await reconciliarComBanco(itensLinhas, colegiado_id ? Number(colegiado_id) : null);
 
+      const reconhecidos = presencas.filter((p) => p.cadastrado_no_sistema);
+      const naoEncontrados = presencas.filter((p) => !p.cadastrado_no_sistema);
+
       return res.status(200).json({
         sucesso: true,
         cabecalho,
         presencas,
+        reconhecidos,
+        nao_encontrados: naoEncontrados,
         total_detectados: presencas.length,
+        total_reconhecidos: reconhecidos.length,
+        total_nao_encontrados: naoEncontrados.length,
       });
     } catch (err) {
       console.error('Erro ao processar texto OCR:', err);

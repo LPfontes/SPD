@@ -203,7 +203,9 @@ export async function reconciliarComBanco(itensExtraidos, colegiadoId = null) {
     reconciliados.push({
       docente_id: docenteBanco ? docenteBanco.id : null,
       docente_nome: docenteBanco ? docenteBanco.nome : item.nome_lido,
+      nome_lido: item.nome_lido,
       siape: docenteBanco ? docenteBanco.siape : item.siape_lido,
+      siape_lido: item.siape_lido,
       colegiado_id: docenteBanco ? docenteBanco.colegiado_id : colegiadoId,
       colegiado_nome: docenteBanco ? docenteBanco.colegiado_nome : null,
       status: item.status_sugerido,
@@ -245,10 +247,17 @@ export async function processarImagemFrequencia(imagemInput, colegiadoId = null)
   const itensLinhas = extrairLinhasDocentes(linhas);
   const presencasReconciliadas = await reconciliarComBanco(itensLinhas, colegiadoId);
 
+  const reconhecidos = presencasReconciliadas.filter((p) => p.cadastrado_no_sistema);
+  const naoEncontrados = presencasReconciliadas.filter((p) => !p.cadastrado_no_sistema);
+
   return {
     cabecalho,
     presencas: presencasReconciliadas,
+    reconhecidos,
+    nao_encontrados: naoEncontrados,
     total_detectados: presencasReconciliadas.length,
+    total_reconhecidos: reconhecidos.length,
+    total_nao_encontrados: naoEncontrados.length,
     texto_bruto_ocr: textoExtraido,
   };
 }
