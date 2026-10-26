@@ -13,7 +13,10 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const uploadsDir = path.join(__dirname, '../uploads');
+const isTestEnvironment = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
+const uploadsDir = isTestEnvironment
+  ? path.join(__dirname, '../uploads_test')
+  : path.join(__dirname, '../uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }

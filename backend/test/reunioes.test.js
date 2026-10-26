@@ -1,7 +1,13 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
 import pool, { initDatabase, closeDatabase } from '../src/db/index.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () => {
   let colegiadoId;
@@ -19,6 +25,12 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
     await pool.query('DELETE FROM docente;');
     await pool.query('DELETE FROM colegiado;');
     await closeDatabase();
+
+    // Remove qualquer arquivo/pasta de upload temporário de testes
+    const testUploadsDir = path.join(__dirname, '../uploads_test');
+    if (fs.existsSync(testUploadsDir)) {
+      fs.rmSync(testUploadsDir, { recursive: true, force: true });
+    }
   });
 
   beforeEach(async () => {

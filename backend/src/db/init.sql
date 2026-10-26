@@ -90,9 +90,3 @@ CREATE TABLE IF NOT EXISTS indice_faltas_docente (
     taxa_assiduidade_geral NUMERIC(5,2) NOT NULL DEFAULT 0.00,
     ultima_atualizacao TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
-
--- Colegiados padrão para testes e demonstração inicial
-INSERT INTO colegiado (nome) VALUES 
-    ('Colegiado de Engenharia de Software'),
-    ('Colegiado de Ciência da Computação')
-ON CONFLICT (nome) DO NOTHING;

@@ -7,7 +7,10 @@ import { processarImagemFrequencia, extrairCabecalho, extrairLinhasDocentes, rec
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const uploadsDir = path.join(__dirname, '../../uploads');
+const isTestEnvironment = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
+export const uploadsDir = isTestEnvironment
+  ? path.join(__dirname, '../../uploads_test')
+  : path.join(__dirname, '../../uploads');
 
 export function salvarArquivoUpload(buffer, originalname, mimetype, prefixo = 'presenca') {
   if (!fs.existsSync(uploadsDir)) {
