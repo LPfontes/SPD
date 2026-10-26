@@ -1,0 +1,75 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import pool, { initDatabase, closeDatabase } from '../src/db/index.js';
+import { processarImagemFrequencia } from '../src/services/ocrService.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+describe('Teste de OCR com Imagem Real da UFPB (test/img/teste1.png)', () => {
+  let colegiadoId;
+  const imagePath = path.join(__dirname, 'img', 'teste1.png');
+
+  beforeAll(async () => {
+    await initDatabase();
+
+    // Cria o colegiado detectado no documento
+    const colRes = await pool.query(
+      `INSERT INTO colegiado (nome) VALUES ($1)
+       ON CONFLICT (nome) DO UPDATE SET nome = EXCLUDED.nome
+       RETURNING id;`,
+      ['Colegiado do Departamento de Registro, Promoção e Assistência à Saúde (DRPAS)']
+    );
+    colegiadoId = colRes.rows[0].id;
+
+    // Cadastra docentes presentes na folha da imagem teste1.png
+    const docentesAmostra = [
+      { nome: 'Andréa Mendes Araújo', siape: '17467132' },
+      { nome: 'Ângela Amorim de Araújo', siape: '25260118' },
+      { nome: 'Anna Cláudia Freire de Araújo Patrício', siape: '1048500' },
+      { nome: 'Anne Karoline Cândido Araújo', siape: '1063380' },
+      { nome: 'Betânia Maria Pereira dos Santos', siape: '23007873' },
+      { nome: 'Eugênio de Carvalho Saraiva', siape: '1226923' },
+      { nome: 'Fernanda Maria Chianca da Silva', siape: '22226989' },
+      { nome: 'Flavia Danielli Martins Lima', siape: '1356768' },
+      { nome: 'Gracimary Alves Teixeira', siape: '1839262' },
+      { nome: 'Ivanilda Lacerda Pedrosa', siape: '14205471' },
+      { nome: 'Aline Paiva Feitosa', siape: '1759079' },
+    ];
+
+    for (const doc of docentesAmostra) {
+      await pool.query(
+        `INSERT INTO docente (nome, siape, colegiado_id)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (siape) DO UPDATE SET nome = EXCLUDED.nome;`,
+        [doc.nome, doc.siape, colegiadoId]
+      );
+    }
+  });
+
+  afterAll(async () => {
+    await closeDatabase();
+  });
+
+  it('deve processar o arquivo teste1.png e extrair corretamente o cabeçalho oficial da 31ª Reunião Ordinária', async () => {
+    expect(fs.existsSync(imagePath)).toBe(true);
+
+    const imageBuffer = fs.readFileSync(imagePath);
+    const resultado = await processarImagemFrequencia(imageBuffer, colegiadoId);
+
+    // Validações do Cabeçalho extraído da imagem teste1.png
+    expect(resultado.cabecalho).toBeDefined();
+    expect(resultado.cabecalho.numero).toBe(31);
+    expect(resultado.cabecalho.tipo).toBe('ORDINARIA');
+    expect(resultado.cabecalho.data).toBe('2026-10-16');
+    expect(resultado.cabecalho.horario).toBe('14:00');
+    expect(resultado.cabecalho.colegiado_detectado).toMatch(/DRPAS|REGISTRO/i);
+
+    // Valida que ao menos um docente/servidor foi detectado na folha
+    expect(resultado.total_detectados).toBeGreaterThan(0);
+    expect(resultado.texto_bruto_ocr).toContain('UNIVERSIDADE FEDERAL DA PARAÍBA');
+    expect(resultado.texto_bruto_ocr).toContain('31º Reunião Ordinária');
+  }, 30000); // Timeout estendido para OCR
+});
