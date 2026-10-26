@@ -9,7 +9,8 @@
     "dev:backend": "node --watch backend/src/server.js",
     "dev:frontend": "npx serve -p 5000 frontend",
     "test": "vitest run --config backend/vitest.config.js",
-    "test:watch": "vitest --config backend/vitest.config.js"
+    "test:watch": "vitest --config backend/vitest.config.js",
+    "db:test:setup": "node backend/scripts/setupTestDb.js"
   },
   "keywords": [
     "colegiado",

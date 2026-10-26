@@ -11,8 +11,18 @@ const { Pool } = pg;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const isTestEnvironment = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
+
+const defaultDbUrl = isTestEnvironment
+  ? 'postgres://postgres:postgrespassword@localhost:5432/spd_test'
+  : 'postgres://postgres:postgrespassword@localhost:5432/spd_db';
+
+const connectionString = isTestEnvironment
+  ? (process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || defaultDbUrl)
+  : (process.env.DATABASE_URL || defaultDbUrl);
+
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgres://postgres:postgrespassword@localhost:5432/spd_db',
+  connectionString,
 });
 
 /**

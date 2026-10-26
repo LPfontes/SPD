@@ -72,6 +72,7 @@ DO $$ BEGIN
 
     -- Campos da Reunião: Folha de Frequência (Presença) vs Ata da Reunião (Deliberações)
     ALTER TABLE reuniao ADD COLUMN IF NOT EXISTS folha_frequencia_url VARCHAR(500);
+    ALTER TABLE reuniao ADD COLUMN IF NOT EXISTS imagem_ata_url VARCHAR(500);
     ALTER TABLE reuniao ADD COLUMN IF NOT EXISTS ata_url VARCHAR(500);
     ALTER TABLE reuniao ADD COLUMN IF NOT EXISTS ata_conteudo TEXT;
 EXCEPTION
