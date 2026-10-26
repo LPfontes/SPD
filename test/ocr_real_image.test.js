@@ -24,7 +24,7 @@ describe('Teste de OCR com Imagem Real da UFPB (test/img/teste1.png)', () => {
     );
     colegiadoId = colRes.rows[0].id;
 
-    // Cadastra docentes presentes na folha da imagem teste1.png
+    // Cadastra a totalidade dos 25 docentes e 2 TAEs presentes na folha oficial da imagem teste1.png
     const docentesAmostra = [
       { nome: 'Andréa Mendes Araújo', siape: '17467132' },
       { nome: 'Ângela Amorim de Araújo', siape: '25260118' },
@@ -36,15 +36,38 @@ describe('Teste de OCR com Imagem Real da UFPB (test/img/teste1.png)', () => {
       { nome: 'Flavia Danielli Martins Lima', siape: '1356768' },
       { nome: 'Gracimary Alves Teixeira', siape: '1839262' },
       { nome: 'Ivanilda Lacerda Pedrosa', siape: '14205471' },
+      { nome: 'Ismênia Mangueira Soares', siape: '2675125' },
+      { nome: 'Jairo de Pontes Gomes', siape: '2638277' },
+      { nome: 'Joana Darc Lyra Batista', siape: '1135972' },
+      { nome: 'Juliana Nunes Abath Cananéa', siape: 'SEM-SIAPE-14' },
+      { nome: 'Kalina Costa de Oliveira Dias', siape: '1562296' },
+      { nome: 'Marcella Costa Souto Duarte', siape: '30466608' },
+      { nome: 'Márcia Rique Carício', siape: '17342046' },
+      { nome: 'Márcia Virgínia Di Lorenzo Florêncio', siape: '24727926' },
+      { nome: 'Maria Aparecida Tavares Fialho Bezerra', siape: '50269' },
+      { nome: 'Mariza de Oliveira Pinheiro', siape: '707226' },
+      { nome: 'Marisa Demarzo', siape: '1303611' },
+      { nome: 'Nathalia Costa Gonzaga Saraiva', siape: '1173648' },
+      { nome: 'Sandra Cristina Moraes de Souza', siape: '1739342' },
+      { nome: 'Simone Helena dos Santos Oliveira', siape: '1222702' },
+      { nome: 'Verbena Santos Araújo', siape: '1056859' },
       { nome: 'Aline Paiva Feitosa', siape: '1759079' },
+      { nome: 'Liana Oliveira Biam', siape: '1761550' },
     ];
 
     for (const doc of docentesAmostra) {
-      await pool.query(
+      const resDoc = await pool.query(
         `INSERT INTO docente (nome, siape, colegiado_id)
          VALUES ($1, $2, $3)
-         ON CONFLICT (siape) DO UPDATE SET nome = EXCLUDED.nome;`,
+         ON CONFLICT (siape) DO UPDATE SET nome = EXCLUDED.nome
+         RETURNING id;`,
         [doc.nome, doc.siape, colegiadoId]
+      );
+
+      await pool.query(
+        `INSERT INTO indice_faltas_docente (docente_id) VALUES ($1)
+         ON CONFLICT (docente_id) DO NOTHING;`,
+        [resDoc.rows[0].id]
       );
     }
   });
