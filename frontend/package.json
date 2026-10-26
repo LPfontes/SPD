@@ -1,0 +1,17 @@
+{
+  "name": "spd-frontend",
+  "version": "1.0.0",
+  "description": "Frontend Vanilla Minimalista para o Sistema de Presença Docente (SPD)",
+  "type": "module",
+  "scripts": {
+    "dev": "npx serve -p 5000 .",
+    "start": "npx serve -p 5000 ."
+  },
+  "keywords": [
+    "spd",
+    "frontend",
+    "vanilla-js"
+  ],
+  "author": "",
+  "license": "ISC"
+}

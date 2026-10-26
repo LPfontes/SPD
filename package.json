@@ -1,14 +1,15 @@
 {
-  "name": "spd-backend",
+  "name": "spd-root",
   "version": "1.0.0",
-  "description": "Sistema de Presença Docente (SPD)",
+  "description": "Sistema de Gestão e Assiduidade de Colegiado (SPD) - Monorepo Frontend & Backend",
   "type": "module",
-  "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "start": "node backend/src/server.js",
+    "dev": "node --watch backend/src/server.js",
+    "dev:backend": "node --watch backend/src/server.js",
+    "dev:frontend": "npx serve -p 5000 frontend",
+    "test": "vitest run --config backend/vitest.config.js",
+    "test:watch": "vitest --config backend/vitest.config.js"
   },
   "keywords": [
     "colegiado",
@@ -16,7 +17,8 @@
     "presenca",
     "docentes",
     "postgresql",
-    "express"
+    "express",
+    "ocr"
   ],
   "author": "",
   "license": "ISC",

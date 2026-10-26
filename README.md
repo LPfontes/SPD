@@ -18,23 +18,51 @@ O **SPD** é uma solução para controle de registro de docentes, reuniões de c
 
 ## 1. Visão Geral e Arquitetura
 
-O sistema monitora a assiduidade dos membros do colegiado:
+O sistema adota uma **arquitetura desacoplada dividida em Frontend e Backend**:
+
+```
+SPD/
+├── backend/                  # Servidor de API REST, Regras de Negócio e OCR Local
+│   ├── src/
+│   │   ├── controllers/      # Controladores REST (docentes, reuniões, índices, ocr)
+│   │   ├── routes/           # Definição de endpoints Express
+│   │   ├── services/         # Motor de OCR e recálculo transacional de assiduidade
+│   │   ├── db/               # Conexão PostgreSQL (pg.Pool) e scripts DDL (init.sql)
+│   │   ├── app.js            # Instância Express configurada (CORS, JSON, static)
+│   │   └── server.js         # Entrypoint do servidor Node.js
+│   ├── test/                 # Suíte de testes TDD (Vitest + Supertest)
+│   ├── vitest.config.js      # Configuração Vitest para testes de integração
+│   └── package.json          # Dependências do backend
+│
+├── frontend/                 # Interface Web Minimalista (Vanilla HTML5 / CSS3 / JS)
+│   ├── index.html            # Página de abertura, header institucional e hero actions
+│   ├── css/
+│   │   └── style.css         # Design system sólido, zero ícones, Dark & White mode
+│   ├── js/
+│   │   └── app.js            # Controlador frontend, temas, upload OCR e prevenção de falsos positivos
+│   └── package.json          # Configuração e scripts de inicialização do frontend
+│
+├── docker-compose.yml        # Infraestrutura de banco PostgreSQL 16
+└── package.json              # Orquestrador monorepo da raiz com scripts integrados
+```
+
+### Regras de Negócio Institucionais
 - **Alerta de Situação de Risco (US4):** Detecta docentes que atingiram **2 faltas consecutivas**, emitindo alerta prévio antes da 3ª falta.
-- **Histórico de Infrações (US5):** Registra a ocorrência histórica quando um docente atinge **3 faltas**.
+- **Histórico de Infrações (US5):** Registra a ocorrência histórica quando um docente atinge **3 faltas**, mantendo o registro de infração permanentemente.
 - **Taxa de Assiduidade (US6):** Calcula a taxa percentual por docente:
   $$\text{Taxa de Assiduidade} = \left(\frac{\text{total\_presencas}}{\text{total\_reunioes\_convocadas}}\right) \times 100$$
 - **Tabela Auxiliar Consolidada (`indice_faltas_docente`):** Materialização de métricas atualizada de forma atômica (`BEGIN ... COMMIT`) a cada alteração de presenças, garantindo dashboards em tempo real sem sobrecarga de processamento.
+- **OCR com Prevenção de Falsos Positivos:** Identificação heurística de assinaturas em imagens de chamada com segregação interativa entre membros reconhecidos e não encontrados.
 
 ---
 
 ## 2. Stack Tecnológica
 
-- **Runtime:** Node.js (v24+ / ESM nativo)
-- **Framework Web:** Express.js
-- **Banco de Dados:** PostgreSQL 16 (Executado via Docker Compose)
-- **Driver SQL:** `pg` (node-postgres com pool de conexões)
-- **Testes & TDD:** Vitest + Supertest
-- **Containerização:** Docker e Docker Compose
+- **Backend:** Node.js (v24+ / ESM), Express.js, Tesseract.js (OCR local), Multer, pg (node-postgres).
+- **Banco de Dados:** PostgreSQL 16 (Docker Compose).
+- **Testes & TDD:** Vitest + Supertest (52 testes automatizados com 100% de aprovação).
+- **Frontend:** Vanilla HTML5 semântico, Vanilla CSS3 (Design Minimalista, Cores `#284977`, `#D0E0F7`, `#ff9900`, sem glassmorphism, zero ícones, Dark Mode e White Mode) e Vanilla JavaScript ES6+.
+
 
 ---
 
@@ -104,7 +132,7 @@ erDiagram
 - [x] **Etapa 2.1:** Suíte de testes TDD e API REST para **CRUD de Docentes (US1)** e controle de colegiados.
 - [x] **Etapa 2.2:** Suíte de testes TDD e API REST para **CRUD de Reuniões e Lançamento de Presenças (US2)** com recálculo transacional do índice de faltas (US4, US5, US6).
 - [x] **Etapa 2.3:** Endpoints analíticos (`/api/indices`, `/api/indices/risco`, `/api/relatorios/periodo`).
-- [ ] **Etapa 3:** Desenvolvimento da interface frontend (HTML5 semântico, CSS puro modular, Vanilla JS).
+- [x] **Etapa 3:** Desenvolvimento da interface frontend (Separado em `frontend/`, HTML5 semântico, CSS puro modular minimalista, Dark/White Mode, 3 botões hero, prevenção de falso positivo no OCR).
 - [ ] **Etapa 4:** Testes de ponta a ponta e validações finais de regras de negócio.
 
 ---
@@ -112,52 +140,64 @@ erDiagram
 ## 5. Como Executar Localmente
 
 ### Pré-requisitos
-- Node.js 20+ instalado
+- Node.js 20+ (Recomendado 24+)
 - Docker e Docker Compose instalados e em execução
 
 ### Passo a Passo
 
-1. **Clonar e instalar dependências:**
+1. **Subir o banco PostgreSQL:**
+   ```bash
+   docker compose up -d
+   ```
+
+2. **Instalação das dependências:**
    ```bash
    npm install
    ```
 
-2. **Subir o banco PostgreSQL:**
-   ```bash
-   docker compose up -d
-   ```
-   *(O container aplicará automaticamente o script `src/db/init.sql`)*
-
-3. **Configuração de Variáveis de Ambiente:**
-   O arquivo `.env` já vem pré-configurado para desenvolvimento:
-   ```env
-   PORT=3000
-   NODE_ENV=development
-   DATABASE_URL=postgres://postgres:postgrespassword@localhost:5432/spd_db
-   ```
-
-4. **Iniciar o Servidor em Modo de Desenvolvimento:**
+3. **Opção A: Executar Backend e Frontend Integrados (Padrão):**
    ```bash
    npm run dev
    ```
-   Acesse a API em: `http://localhost:3000/health`
+   - O servidor iniciará em `http://localhost:3000`.
+   - Acesse o sistema completo no navegador: **`http://localhost:3000`** (o backend serve o frontend automaticamente).
+
+4. **Opção B: Executar Frontend e Backend Separadamente:**
+   - **Backend:**
+     ```bash
+     npm run dev:backend
+     # ou: cd backend && npm run dev
+     ```
+     API REST disponível em `http://localhost:3000/api`.
+   - **Frontend:**
+     ```bash
+     npm run dev:frontend
+     # ou: cd frontend && npx serve -p 5000 .
+     ```
+     Interface Web acessível de forma isolada em `http://localhost:5000`.
 
 ---
 
 ## 6. Execução dos Testes Automatizados (TDD)
 
-Os testes foram desenvolvidos seguindo **Test-Driven Development (TDD)**:
+Os testes foram desenvolvidos seguindo **Test-Driven Development (TDD)** e estão concentrados no `backend/`:
 
 ```bash
-# Executar suíte de testes completa
+# Executar suíte de testes completa (52 testes de integração)
 npm test
 
 # Executar testes em modo observador contínuo (watch)
 npm run test:watch
 ```
 
-**Cobertura de Testes Atual:**
-- **Docentes (US1):** 15 testes de integração cobrindo criação com transação, validações de chave única SIAPE, filtros por colegiado, busca parcial textual, consulta por ID, atualização e exclusão em cascata.
+**Cobertura de Testes Atual (52 testes 100% aprovados):**
+- **Docentes (US1):** 17 testes cobrindo criação atômica, unicidade SIAPE, filtros por colegiado, busca textual, atualização, exclusão em cascata e vínculo assistido de OCR.
+- **Colegiados (3NF):** 6 testes cobrindo inserção, normalização, deduplicação insensível a maiúsculas e listagem.
+- **Reuniões & Atas (US2):** 11 testes cobrindo ciclo de vida de reuniões, agendamento, conclusão e lançamento atômico de chamadas.
+- **Assiduidade & Alertas (US3, US4, US5, US6):** 8 testes cobrindo cálculo de taxas, histórico permanente de infração (3 faltas) e alerta preventivo de risco (2 faltas).
+- **Módulo OCR Local:** 9 testes cobrindo parsing de cabeçalho, heurísticas de assinatura/afastamento, reconciliação SQL e segregação de falsos positivos.
+- **OCR Imagem Real:** 1 teste de integração completo executando o motor sobre a folha real da UFPB (`test/img/teste1.png`).
+
 
 ---
 
@@ -554,6 +594,16 @@ Módulo de processamento óptico **100% local (Tesseract.js)** para digitalizaç
 ---
 
 ## 8. Histórico de Incrementos (Changelog)
+
+### [Etapa 3 - Separação Frontend & Backend e Página de Abertura] - 26/10/2026
+- **Desacoplamento Arquitetural:** Separação explícita do projeto nas pastas `backend/` (API REST, DB, OCR, Vitest) e `frontend/` (HTML5, CSS3, JS).
+- **Página de Abertura:** Header institucional com seletor de tema (Dark Mode e White Mode), botões de ação prioritária em destaque:
+  1. **Cadastrar Frequência** (com suporte a upload OCR ou chamada manual);
+  2. **Presenças** (histórico de reuniões e atas com quórum);
+  3. **Relatórios** (indicadores de assiduidade, alertas de risco de 2 faltas consecutivas - US4, histórico permanente de infração de 3 faltas - US5 e filtro por período).
+- **Diretrizes de Estilo Aplicadas:** Design minimalista, estritamente sem ícones, sólido (sem glassmorphism), paleta oficial `#284977` (azul), `#D0E0F7` (azul claro) e `#ff9900` (âmbar destaque).
+- **Prevenção de Falsos Positivos Integrada:** Interface de conferência do OCR com cadastro assistido inline de novos docentes antes de persistir a ata.
+- **Scripts Integrados:** Raiz com comandos convenientes para execução integrada (`npm run dev`) ou separada (`npm run dev:backend` e `npm run dev:frontend`), mantendo **52 testes automatizados** 100% aprovados.
 
 ### [Etapa 2.4.1 - Prevenção de Falsos Positivos e Confirmação de Docente OCR] - 26/10/2026
 - **Prevenção de Falsos Positivos:** O retorno do OCR agora particiona explicitamente os membros em `reconhecidos` (docentes confirmados no banco) e `nao_encontrados` (nomes/SIAPEs lidos sem correspondência no banco).

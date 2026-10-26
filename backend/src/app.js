@@ -6,10 +6,18 @@ import reunioesRoutes from './routes/reunioesRoutes.js';
 import indicesRoutes from './routes/indicesRoutes.js';
 import relatoriosRoutes from './routes/relatoriosRoutes.js';
 
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+// Servir frontend se hospedado em conjunto com o backend
+app.use(express.static(path.join(__dirname, '../../frontend')));
 
 // Rotas da API REST
 app.use('/api/docentes', docentesRoutes);
