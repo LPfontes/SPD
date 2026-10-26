@@ -470,7 +470,77 @@ Módulo analítico que subsidia os painéis de controle, alertas visuais de risc
 
 ---
 
+### 🔹 OCR e Leitura de Folha de Frequência (`/api/reunioes/ocr-*`)
+
+Módulo de processamento óptico **100% local (Tesseract.js)** para digitalização e preenchimento assistido (*Human-in-the-Loop*) de atas de reuniões.
+
+#### 1. Upload e Leitura da Folha de Frequência
+- **Método:** `POST /api/reunioes/ocr-frequencia`
+- **Content-Type:** `multipart/form-data`
+- **Parâmetros:**
+  - `imagem` *(obrigatório)*: Arquivo de imagem (JPG, PNG) ou PDF da folha de frequência digitalizada.
+  - `colegiado_id` *(opcional)*: ID do colegiado para otimizar o cruzamento com o banco.
+- **Processamento:**
+  - Identifica no cabeçalho: número da reunião, tipo (Ordinária/Extraordinária), data e horário.
+  - Varre as linhas da tabela identificando SIAPEs e nomes.
+  - Infere o status:
+    - Assinatura/rubrica presente $\rightarrow$ `PRESENTE`
+    - Campo vazio ou traço $\rightarrow$ `FALTA`
+    - Observações textuais (*"AFASTAMENTO"*, *"LICENÇA"*) $\rightarrow$ `JUSTIFICADA`
+  - Reconcilia automaticamente com os docentes cadastrados no banco via chave `SIAPE`.
+- **Resposta:**
+  - `200 OK`:
+    ```json
+    {
+      "sucesso": true,
+      "cabecalho": {
+        "numero": 31,
+        "tipo": "ORDINARIA",
+        "data": "2026-10-16",
+        "horario": "14:00"
+      },
+      "presencas": [
+        {
+          "docente_id": 1,
+          "docente_nome": "Andréa Mendes Araújo",
+          "siape": "17467132",
+          "status": "PRESENTE",
+          "justificativa": null,
+          "cadastrado_no_sistema": true
+        },
+        {
+          "docente_id": 5,
+          "docente_nome": "Betânia Maria Pereira dos Santos",
+          "siape": "23007873",
+          "status": "JUSTIFICADA",
+          "justificativa": "AFASTAMENTO",
+          "cadastrado_no_sistema": true
+        }
+      ],
+      "total_detectados": 2
+    }
+    ```
+
+#### 2. Processamento via Texto Bruto (Simulação/Testes)
+- **Método:** `POST /api/reunioes/ocr-texto`
+- **Corpo da Requisição (JSON):**
+  ```json
+  {
+    "colegiado_id": 1,
+    "texto": "31ª Reunião Ordinária 16/10/2026 14h\n01 Andréa Mendes 17467132 Assinatura"
+  }
+  ```
+
+---
+
 ## 8. Histórico de Incrementos (Changelog)
+
+### [Etapa 2.4 - OCR de Frequência] - 26/10/2026
+- **Motor OCR Local:** Implementação do serviço `src/services/ocrService.js` com motor Tesseract.js (100% offline, seguro e gratuito).
+- **Parsers Inteligentes:** Extração de cabeçalho (número, tipo, data e horário) e regras heurísticas para classificar assinaturas em `PRESENTE`, campos vazios em `FALTA` e registros como *"AFASTAMENTO"* em `JUSTIFICADA`.
+- **Reconciliação SQL:** Cruzamento automático dos dados extraídos com a tabela `docente` por SIAPE e nome.
+- **Endpoints:** `POST /api/reunioes/ocr-frequencia` (multipart) e `POST /api/reunioes/ocr-texto`.
+- **Testes Automatizados (TDD):** Adicionados 6 testes em `test/ocr.test.js`, somando **48 testes automatizados** passando com sucesso.
 
 ### [Etapa 2.3] - 26/10/2026
 - **Endpoints Analíticos:** Implementação de `GET /api/indices` (consolidação geral), `GET /api/indices/risco` (alerta preventivo de 2 faltas consecutivas - US4) e `GET /api/relatorios/periodo` (cálculo sob demanda de faltas e taxas por período - US3 e US6).
