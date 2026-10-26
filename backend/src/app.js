@@ -24,6 +24,7 @@ app.use(cors());
 app.use(express.json());
 // Servir uploads de imagens e folhas de presença/atas
 app.use('/uploads', express.static(uploadsDir));
+app.use(express.static(uploadsDir));
 // Servir frontend se hospedado em conjunto com o backend
 app.use(express.static(path.join(__dirname, '../../frontend')));
 

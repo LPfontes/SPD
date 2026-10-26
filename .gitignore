@@ -10,3 +10,5 @@ coverage/
 *.traineddata.gz
 backend/uploads/*
 !backend/uploads/.gitkeep
+frontend/uploads
+

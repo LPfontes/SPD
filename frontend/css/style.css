@@ -150,7 +150,7 @@ body {
   flex: 1;
   width: 100%;
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: 1rem 1rem;
 }
 
 /* Painel Hero de Abertura */
@@ -158,14 +158,14 @@ body {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  padding: 2rem 2rem;
-  margin-bottom: 2rem;
+  padding: 1rem 1rem;
+  margin-bottom: 1rem;
 }
 
 .hero-header {
   border-bottom: 1px solid var(--border-color);
-  padding-bottom: 1.25rem;
-  margin-bottom: 2rem;
+  padding-bottom: 0.6rem;
+  margin-bottom: 1rem;
 }
 
 .hero-title {
@@ -192,7 +192,7 @@ body {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 1rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
   width: 100%;
 }
 
@@ -304,7 +304,7 @@ body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 1rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
   width: 100%;
 }
 
@@ -315,6 +315,10 @@ body {
 }
 
 .stat-box {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
@@ -336,7 +340,6 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
-  margin-bottom: 0.4rem;
 }
 
 .stat-value {
@@ -348,7 +351,6 @@ body {
 .stat-note {
   font-size: 0.75rem;
   color: var(--text-muted);
-  margin-top: 0.35rem;
 }
 
 /* ==========================================================================
@@ -363,8 +365,8 @@ body {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  padding: 2rem;
-  margin-bottom: 2rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
   width: 100%;
   min-height: 520px;
 }
@@ -391,7 +393,7 @@ body {
   align-items: center;
   border-bottom: 1px solid var(--border-color);
   padding-bottom: 1rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
 }
 
 .section-heading {

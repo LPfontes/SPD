@@ -5,9 +5,32 @@
  */
 
 // Configuração da URL da API: aponta para a porta 3000 quando em ambiente local desacoplado (ex: porta 5000)
-const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && window.location.port !== '3000'
-  ? 'http://localhost:3000/api'
-  : '/api';
+const BACKEND_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && window.location.port !== '3000'
+  ? 'http://localhost:3000'
+  : '';
+
+const API_BASE = BACKEND_BASE ? `${BACKEND_BASE}/api` : '/api';
+
+/**
+ * Converte qualquer caminho de arquivo de upload para a URL completa acessível no servidor
+ * Evita erros de 404 quando o frontend está na porta 5000 e o backend na 3000
+ * @param {string} url - Caminho relativo ou absoluto da imagem/documento
+ * @returns {string} URL devidamente formatada e acessível
+ */
+function formatarUrlUpload(url) {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) {
+    return url;
+  }
+  let pathLimpo = url.trim();
+  if (!pathLimpo.startsWith('/')) {
+    pathLimpo = `/${pathLimpo}`;
+  }
+  if (!pathLimpo.startsWith('/uploads/')) {
+    pathLimpo = `/uploads${pathLimpo}`;
+  }
+  return `${BACKEND_BASE}${pathLimpo}`;
+}
 
 // Estado global da aplicação na sessão
 const state = {
@@ -227,7 +250,7 @@ function initFrequenciaOcr() {
       btnProcessar.textContent = 'Processando OCR...';
     }
     if (ocrStatusMsg) {
-      ocrStatusMsg.textContent = '⏳ Analisando cabeçalho e docentes na ata...';
+      ocrStatusMsg.textContent = 'Analisando cabeçalho e docentes na ata...';
     }
 
     const formData = new FormData();
@@ -254,12 +277,12 @@ function initFrequenciaOcr() {
       }
       await renderizarConferenciaOcr(data);
       if (ocrStatusMsg) {
-        ocrStatusMsg.textContent = '✅ Leitura concluída e imagem salva no servidor! Revise os dados abaixo.';
+        ocrStatusMsg.textContent = 'Leitura concluída e imagem salva no servidor! Revise os dados abaixo.';
       }
     } catch (err) {
       alert(`Erro ao processar imagem via OCR: ${err.message}`);
       if (ocrStatusMsg) {
-        ocrStatusMsg.textContent = `❌ Erro: ${err.message}`;
+        ocrStatusMsg.textContent = `Erro: ${err.message}`;
       }
     } finally {
       if (btnProcessar) {
@@ -915,12 +938,12 @@ async function carregarHistoricoReunioes() {
         <td>
           <div class="table-actions-cell">
             ${(r.folha_frequencia_url || r.imagem_ata_url) ? `
-              <a href="${r.folha_frequencia_url || r.imagem_ata_url}" target="_blank" rel="noopener noreferrer" class="btn-table-action btn-table-edit" title="Ver Folha de Presença escaneada">
+              <a href="${formatarUrlUpload(r.folha_frequencia_url || r.imagem_ata_url)}" target="_blank" rel="noopener noreferrer" class="btn-table-action btn-table-edit" title="Ver Folha de Presença escaneada">
                 Folha de Presença
               </a>
             ` : ''}
             ${r.ata_url ? `
-              <a href="${r.ata_url}" target="_blank" rel="noopener noreferrer" class="btn-table-action btn-table-doc" title="Ver Arquivo da Ata">
+              <a href="${formatarUrlUpload(r.ata_url)}" target="_blank" rel="noopener noreferrer" class="btn-table-action btn-table-doc" title="Ver Arquivo da Ata">
                 Ata (.pdf)
               </a>
             ` : `
