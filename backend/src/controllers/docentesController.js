@@ -385,6 +385,92 @@ export const docentesController = {
       client.release();
     }
   },
+
+  /**
+   * PATCH /api/docentes/em-massa/colegiado
+   * Atualiza o colegiado vinculado de múltiplos docentes de uma única vez
+   */
+  async atualizarColegiadoEmMassa(req, res) {
+    const { ids, colegiado_id } = req.body;
+
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ error: 'A lista de IDs de docentes é obrigatória e deve ser um array não vazio.' });
+    }
+
+    const idsValidos = ids.map(Number).filter((n) => !isNaN(n) && n > 0);
+    if (idsValidos.length === 0) {
+      return res.status(400).json({ error: 'Nenhum ID de docente válido foi fornecido.' });
+    }
+
+    let finalColegiadoId = colegiado_id !== undefined && colegiado_id !== null && colegiado_id !== '' 
+      ? Number(colegiado_id) 
+      : null;
+
+    if (finalColegiadoId !== null) {
+      if (isNaN(finalColegiadoId)) {
+        return res.status(400).json({ error: 'ID do colegiado inválido.' });
+      }
+      const checkCol = await pool.query('SELECT id, nome FROM colegiado WHERE id = $1', [finalColegiadoId]);
+      if (checkCol.rows.length === 0) {
+        return res.status(404).json({ error: 'Colegiado informado não encontrado.' });
+      }
+    }
+
+    try {
+      const result = await pool.query(
+        `UPDATE docente
+         SET colegiado_id = $1, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ANY($2::int[])
+         RETURNING id, nome, colegiado_id`,
+        [finalColegiadoId, idsValidos]
+      );
+
+      return res.status(200).json({
+        message: `${result.rowCount} docente(s) atualizado(s) com sucesso.`,
+        total: result.rowCount,
+        docentes: result.rows,
+      });
+    } catch (err) {
+      console.error('Erro ao atualizar colegiado de docentes em massa:', err);
+      return res.status(500).json({ error: 'Erro interno ao atualizar docentes em massa.' });
+    }
+  },
+
+  /**
+   * POST /api/docentes/em-massa/excluir ou DELETE /api/docentes/em-massa
+   * Exclui múltiplos docentes de uma única vez (cascateando índices e presenças)
+   */
+  async excluirEmMassa(req, res) {
+    const { ids } = req.body;
+
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ error: 'A lista de IDs de docentes é obrigatória e deve ser um array não vazio.' });
+    }
+
+    const idsValidos = ids.map(Number).filter((n) => !isNaN(n) && n > 0);
+    if (idsValidos.length === 0) {
+      return res.status(400).json({ error: 'Nenhum ID de docente válido foi fornecido.' });
+    }
+
+    try {
+      const result = await pool.query(
+        `DELETE FROM docente
+         WHERE id = ANY($1::int[])
+         RETURNING id`,
+        [idsValidos]
+      );
+
+      return res.status(200).json({
+        message: `${result.rowCount} docente(s) excluído(s) com sucesso.`,
+        total: result.rowCount,
+        removidos: result.rows.map((r) => r.id),
+      });
+    } catch (err) {
+      console.error('Erro ao excluir docentes em massa:', err);
+      return res.status(500).json({ error: 'Erro interno ao excluir docentes em massa.' });
+    }
+  },
 };
 
 export default docentesController;
+

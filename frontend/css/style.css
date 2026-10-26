@@ -1427,3 +1427,113 @@ body {
   align-items: center;
   flex-wrap: wrap;
 }
+
+/* ==========================================================================
+   BARRA DE EDIÇÃO E AÇÕES EM MASSA (DOCENTES)
+   ========================================================================== */
+.barra-massa-docentes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--primary-blue);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.85rem;
+  transition: all 0.2s ease;
+}
+
+[data-theme="dark"] .barra-massa-docentes {
+  background-color: #1e293b;
+  border-color: #3b82f6;
+}
+
+.massa-info-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.massa-hint {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.massa-actions-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.massa-colegiado-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.select-massa {
+  min-width: 200px;
+  max-width: 260px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.82rem;
+}
+
+.btn-massa-action {
+  padding: 0.38rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-danger {
+  background-color: var(--accent-red);
+  color: #ffffff;
+  border: 1px solid var(--accent-red);
+  transition: background-color 0.15s ease;
+}
+
+.btn-danger:hover {
+  background-color: #b91c1c;
+  border-color: #b91c1c;
+}
+
+[data-theme="dark"] .btn-danger {
+  background-color: #dc2626;
+  border-color: #dc2626;
+}
+
+[data-theme="dark"] .btn-danger:hover {
+  background-color: #b91c1c;
+}
+
+.th-checkbox-col,
+.td-checkbox-col {
+  width: 42px;
+  text-align: center;
+  padding-left: 0.5rem !important;
+  padding-right: 0.5rem !important;
+}
+
+.checkbox-massa-header,
+.check-docente-gestao {
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary-blue);
+  vertical-align: middle;
+}
+
+tr.row-selected {
+  background-color: rgba(37, 99, 235, 0.08) !important;
+}
+
+[data-theme="dark"] tr.row-selected {
+  background-color: rgba(59, 130, 246, 0.18) !important;
+}

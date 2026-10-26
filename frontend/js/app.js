@@ -40,6 +40,8 @@ const state = {
   ocrResultado: null,
   ocrImagemBackendUrl: null,
   docentesList: [],
+  docentesCadastradosList: [],
+  docentesSelecionados: new Set(),
   reunioesList: [],
   indicesList: [],
 };
@@ -1463,6 +1465,29 @@ function initModuloCadastros() {
       carregarDocentesCadastrados();
     });
   }
+
+  // Controles de Ações em Massa nos Docentes
+  const checkTodos = document.getElementById('checkTodosDocentesGestao');
+  if (checkTodos) {
+    checkTodos.addEventListener('change', (e) => {
+      toggleTodosDocentesGestao(e.target.checked);
+    });
+  }
+
+  const btnAplicarMassa = document.getElementById('btnAplicarMassaColegiado');
+  if (btnAplicarMassa) {
+    btnAplicarMassa.addEventListener('click', aplicarMassaColegiadoDocentes);
+  }
+
+  const btnExcluirMassa = document.getElementById('btnExcluirMassaDocentes');
+  if (btnExcluirMassa) {
+    btnExcluirMassa.addEventListener('click', excluirMassaDocentes);
+  }
+
+  const btnDesmarcarMassa = document.getElementById('btnDesmarcarMassaDocentes');
+  if (btnDesmarcarMassa) {
+    btnDesmarcarMassa.addEventListener('click', desmarcarTodosDocentesGestao);
+  }
 }
 
 async function carregarModuloCadastros() {
@@ -1477,6 +1502,7 @@ async function carregarModuloCadastros() {
 function preencherFiltrosColegiadosGestao() {
   const selectFiltro = document.getElementById('filtroDocenteColegiado');
   const selectForm = document.getElementById('selectDocenteColegiado');
+  const selectMassa = document.getElementById('selectMassaColegiado');
 
   const optionsHtml = state.colegiadosList.map((c) => `
     <option value="${c.id}">${escapeHtml(c.nome)}</option>
@@ -1492,6 +1518,12 @@ function preencherFiltrosColegiadosGestao() {
     const valAtual = selectForm.value;
     selectForm.innerHTML = '<option value="">(Sem colegiado vinculado)</option>' + optionsHtml;
     if (valAtual) selectForm.value = valAtual;
+  }
+
+  if (selectMassa) {
+    const valAtual = selectMassa.value;
+    selectMassa.innerHTML = '<option value="">Alterar Colegiado para...</option><option value="__REMOVER__">(Sem colegiado vinculado)</option>' + optionsHtml;
+    if (valAtual) selectMassa.value = valAtual;
   }
 }
 
@@ -1645,7 +1677,7 @@ async function carregarDocentesCadastrados() {
   const badgeTotal = document.getElementById('badgeTotalDocentesGestao');
   if (!tbody) return;
 
-  tbody.innerHTML = '<tr><td colspan="4" class="table-state-cell">Carregando docentes...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="5" class="table-state-cell">Carregando docentes...</td></tr>';
 
   const inputBusca = document.getElementById('filtroDocenteBusca');
   const selectCol = document.getElementById('filtroDocenteColegiado');
@@ -1663,33 +1695,243 @@ async function carregarDocentesCadastrados() {
     const res = await fetch(url);
     if (!res.ok) throw new Error('Falha ao buscar docentes.');
     const docs = await res.json();
+    state.docentesCadastradosList = docs;
+
+    // Remove da seleção docentes que não existam mais na listagem
+    const idsExistentes = new Set(docs.map((d) => d.id));
+    for (const selId of state.docentesSelecionados) {
+      if (!idsExistentes.has(selId)) {
+        state.docentesSelecionados.delete(selId);
+      }
+    }
 
     if (badgeTotal) {
       badgeTotal.textContent = `${docs.length} docente${docs.length === 1 ? '' : 's'}`;
     }
 
     if (docs.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="table-state-cell">Nenhum docente encontrado com os filtros aplicados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" class="table-state-cell">Nenhum docente encontrado com os filtros aplicados.</td></tr>';
+      atualizarBarraMassaDocentes();
       return;
     }
 
-    tbody.innerHTML = docs.map((d) => `
-      <tr>
-        <td><strong>${escapeHtml(d.nome)}</strong></td>
-        <td><code>${escapeHtml(d.siape || '-')}</code></td>
-        <td>${escapeHtml(d.colegiado_nome || 'Sem colegiado vinculado')}</td>
-        <td>
-          <button type="button" class="btn-table-action btn-table-edit" onclick="abrirEdicaoDocente(${d.id})">
-            Editar
-          </button>
-          <button type="button" class="btn-table-action btn-table-delete" onclick="excluirDocenteGestao(${d.id}, '${escapeHtml(d.nome).replace(/'/g, "\\'")}')">
-            Excluir
-          </button>
-        </td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = docs.map((d) => {
+      const isChecked = state.docentesSelecionados.has(d.id);
+      return `
+        <tr class="${isChecked ? 'row-selected' : ''}" data-docente-id="${d.id}">
+          <td class="td-checkbox-col">
+            <input type="checkbox" class="check-docente-gestao" value="${d.id}" ${isChecked ? 'checked' : ''} onchange="toggleSelecaoDocente(${d.id})">
+          </td>
+          <td><strong>${escapeHtml(d.nome)}</strong></td>
+          <td><code>${escapeHtml(d.siape || '-')}</code></td>
+          <td>${escapeHtml(d.colegiado_nome || 'Sem colegiado vinculado')}</td>
+          <td>
+            <button type="button" class="btn-table-action btn-table-edit" onclick="abrirEdicaoDocente(${d.id})">
+              Editar
+            </button>
+            <button type="button" class="btn-table-action btn-table-delete" onclick="excluirDocenteGestao(${d.id}, '${escapeHtml(d.nome).replace(/'/g, "\\'")}')">
+              Excluir
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    atualizarBarraMassaDocentes();
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="4" class="table-error-cell">${escapeHtml(err.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="table-error-cell">${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+// ============================================================================
+// FUNÇÕES DE CONTROLE DE EDIÇÃO EM MASSA (DOCENTES)
+// ============================================================================
+function toggleSelecaoDocente(id) {
+  const numId = Number(id);
+  if (state.docentesSelecionados.has(numId)) {
+    state.docentesSelecionados.delete(numId);
+  } else {
+    state.docentesSelecionados.add(numId);
+  }
+
+  // Atualiza a linha visualmente
+  const tr = document.querySelector(`#tbodyListaDocentes tr[data-docente-id="${numId}"]`);
+  if (tr) {
+    if (state.docentesSelecionados.has(numId)) {
+      tr.classList.add('row-selected');
+    } else {
+      tr.classList.remove('row-selected');
+    }
+  }
+
+  atualizarBarraMassaDocentes();
+}
+
+function toggleTodosDocentesGestao(marcar) {
+  const visiveis = state.docentesCadastradosList || [];
+  if (marcar) {
+    visiveis.forEach((d) => state.docentesSelecionados.add(d.id));
+  } else {
+    visiveis.forEach((d) => state.docentesSelecionados.delete(d.id));
+  }
+
+  const checkboxes = document.querySelectorAll('.check-docente-gestao');
+  checkboxes.forEach((cb) => {
+    cb.checked = marcar;
+    const tr = cb.closest('tr');
+    if (tr) {
+      if (marcar) tr.classList.add('row-selected');
+      else tr.classList.remove('row-selected');
+    }
+  });
+
+  atualizarBarraMassaDocentes();
+}
+
+function desmarcarTodosDocentesGestao() {
+  state.docentesSelecionados.clear();
+  const checkboxes = document.querySelectorAll('.check-docente-gestao');
+  checkboxes.forEach((cb) => {
+    cb.checked = false;
+    const tr = cb.closest('tr');
+    if (tr) tr.classList.remove('row-selected');
+  });
+
+  const checkTodos = document.getElementById('checkTodosDocentesGestao');
+  if (checkTodos) {
+    checkTodos.checked = false;
+    checkTodos.indeterminate = false;
+  }
+
+  atualizarBarraMassaDocentes();
+}
+
+function atualizarBarraMassaDocentes() {
+  const barra = document.getElementById('barraMassaDocentes');
+  const badge = document.getElementById('badgeMassaSelecionados');
+  const checkTodos = document.getElementById('checkTodosDocentesGestao');
+
+  const totalSelecionados = state.docentesSelecionados.size;
+  const totalVisiveis = (state.docentesCadastradosList || []).length;
+
+  if (barra) {
+    if (totalSelecionados > 0) {
+      barra.classList.remove('hidden');
+    } else {
+      barra.classList.add('hidden');
+    }
+  }
+
+  if (badge) {
+    badge.textContent = `${totalSelecionados} docente${totalSelecionados === 1 ? '' : 's'} selecionado${totalSelecionados === 1 ? '' : 's'}`;
+  }
+
+  if (checkTodos) {
+    if (totalVisiveis === 0) {
+      checkTodos.checked = false;
+      checkTodos.indeterminate = false;
+    } else if (totalSelecionados === totalVisiveis) {
+      checkTodos.checked = true;
+      checkTodos.indeterminate = false;
+    } else if (totalSelecionados > 0) {
+      checkTodos.checked = false;
+      checkTodos.indeterminate = true;
+    } else {
+      checkTodos.checked = false;
+      checkTodos.indeterminate = false;
+    }
+  }
+}
+
+async function aplicarMassaColegiadoDocentes() {
+  const ids = Array.from(state.docentesSelecionados);
+  if (ids.length === 0) {
+    alert('Nenhum docente selecionado para edição em massa.');
+    return;
+  }
+
+  const select = document.getElementById('selectMassaColegiado');
+  if (!select || !select.value) {
+    alert('Por favor, selecione qual colegiado deseja aplicar aos docentes marcados.');
+    select?.focus();
+    return;
+  }
+
+  const valorEscolhido = select.value;
+  const finalColegiadoId = valorEscolhido === '__REMOVER__' ? null : Number(valorEscolhido);
+  const textoColegiado = select.options[select.selectedIndex].text;
+
+  const confirma = confirm(`Deseja alterar o colegiado de ${ids.length} docente(s) para:\n"${textoColegiado}"?`);
+  if (!confirma) return;
+
+  const btn = document.getElementById('btnAplicarMassaColegiado');
+  if (btn) btn.disabled = true;
+
+  try {
+    const res = await fetch(`${API_BASE}/docentes/em-massa/colegiado`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids, colegiado_id: finalColegiadoId }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Falha ao atualizar colegiado em massa.');
+    }
+
+    const data = await res.json();
+    alert(`Sucesso: ${data.message}`);
+
+    desmarcarTodosDocentesGestao();
+    await Promise.all([
+      carregarDocentesCadastrados(),
+      carregarColegiadosCadastrados()
+    ]);
+  } catch (err) {
+    alert(`Erro na alteração em massa: ${err.message}`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function excluirMassaDocentes() {
+  const ids = Array.from(state.docentesSelecionados);
+  if (ids.length === 0) {
+    alert('Nenhum docente selecionado para exclusão.');
+    return;
+  }
+
+  const confirma = confirm(`ATENÇÃO: Deseja realmente excluir os ${ids.length} docentes selecionados?\n\nEsta operação removerá permanentemente os registros de assiduidade e presenças vinculados a estes docentes.`);
+  if (!confirma) return;
+
+  const btn = document.getElementById('btnExcluirMassaDocentes');
+  if (btn) btn.disabled = true;
+
+  try {
+    const res = await fetch(`${API_BASE}/docentes/em-massa/excluir`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Falha ao excluir docentes em massa.');
+    }
+
+    const data = await res.json();
+    alert(`Sucesso: ${data.message}`);
+
+    desmarcarTodosDocentesGestao();
+    await Promise.all([
+      carregarDocentesCadastrados(),
+      carregarColegiadosCadastrados(),
+      carregarEstatisticas()
+    ]);
+  } catch (err) {
+    alert(`Erro na exclusão em massa: ${err.message}`);
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -1858,6 +2100,7 @@ window.editarColegiado = editarColegiado;
 window.excluirColegiado = excluirColegiado;
 window.abrirEdicaoDocente = abrirEdicaoDocente;
 window.excluirDocenteGestao = excluirDocenteGestao;
+window.toggleSelecaoDocente = toggleSelecaoDocente;
 window.salvarImagemDocumento = salvarImagemDocumento;
 window.salvarImagemPresenca = salvarImagemDocumento;
 

@@ -422,11 +422,39 @@
             </div>
           </div>
 
+          <!-- Barra de Ações em Massa (Ativa quando 1 ou mais docentes são selecionados) -->
+          <div id="barraMassaDocentes" class="barra-massa-docentes hidden">
+            <div class="massa-info-group">
+              <span id="badgeMassaSelecionados" class="badge-alerta badge-sucesso">0 selecionados</span>
+              <span class="massa-hint">Ações em lote:</span>
+            </div>
+            <div class="massa-actions-group">
+              <div class="massa-colegiado-box">
+                <select id="selectMassaColegiado" class="filtro-field-input select-massa">
+                  <option value="">Alterar Colegiado para...</option>
+                  <option value="__REMOVER__">(Sem colegiado vinculado)</option>
+                </select>
+                <button type="button" id="btnAplicarMassaColegiado" class="btn-primary btn-massa-action">
+                  Aplicar
+                </button>
+              </div>
+              <button type="button" id="btnExcluirMassaDocentes" class="btn-danger btn-massa-action">
+                Excluir Selecionados
+              </button>
+              <button type="button" id="btnDesmarcarMassaDocentes" class="btn-secondary btn-massa-action">
+                Limpar Seleção
+              </button>
+            </div>
+          </div>
+
           <!-- Tabela de Docentes -->
           <div class="table-responsive gestao-table-wrapper">
             <table class="table-minimal">
               <thead>
                 <tr>
+                  <th class="th-checkbox-col">
+                    <input type="checkbox" id="checkTodosDocentesGestao" title="Selecionar todos os docentes visíveis" class="checkbox-massa-header">
+                  </th>
                   <th>Nome Completo</th>
                   <th>SIAPE</th>
                   <th>Colegiado</th>
@@ -435,7 +463,7 @@
               </thead>
               <tbody id="tbodyListaDocentes">
                 <tr>
-                  <td colspan="4" class="table-state-cell">Carregando docentes...</td>
+                  <td colspan="5" class="table-state-cell">Carregando docentes...</td>
                 </tr>
               </tbody>
             </table>
