@@ -15,6 +15,10 @@ describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)',
   });
 
   afterAll(async () => {
+    await pool.query('DELETE FROM presenca;');
+    await pool.query('DELETE FROM reuniao;');
+    await pool.query('DELETE FROM docente;');
+    await pool.query('DELETE FROM colegiado;');
     await closeDatabase();
   });
 

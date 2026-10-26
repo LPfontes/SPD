@@ -14,6 +14,10 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
   });
 
   afterAll(async () => {
+    await pool.query('DELETE FROM presenca;');
+    await pool.query('DELETE FROM reuniao;');
+    await pool.query('DELETE FROM docente;');
+    await pool.query('DELETE FROM colegiado;');
     await closeDatabase();
   });
 
