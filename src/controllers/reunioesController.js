@@ -1,0 +1,346 @@
+import pool from '../db/index.js';
+import { recalcularIndiceDocente } from '../services/indicesService.js';
+
+export const reunioesController = {
+  /**
+   * POST /api/reunioes
+   * Cria/Agenda uma nova reunião de colegiado
+   */
+  async create(req, res) {
+    const { data, horario, numero, tipo, status, pauta, local_link, colegiado_id } = req.body;
+
+    if (!data || !horario || numero === undefined || !colegiado_id) {
+      return res.status(400).json({
+        error: 'Campos obrigatórios ausentes: data, horario, numero e colegiado_id são obrigatórios.',
+      });
+    }
+
+    try {
+      const colCheck = await pool.query('SELECT id FROM colegiado WHERE id = $1', [colegiado_id]);
+      if (colCheck.rows.length === 0) {
+        return res.status(400).json({ error: 'Colegiado informado não encontrado.' });
+      }
+
+      const tipoReuniao = tipo || 'ORDINARIA';
+      const statusReuniao = status || 'AGENDADA';
+
+      const result = await pool.query(
+        `INSERT INTO reuniao (
+           data, horario, numero, tipo, status, pauta, local_link, colegiado_id
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING *`,
+        [data, horario, numero, tipoReuniao, statusReuniao, pauta || null, local_link || null, colegiado_id]
+      );
+
+      return res.status(201).json(result.rows[0]);
+    } catch (err) {
+      console.error('Erro ao agendar reunião:', err);
+      return res.status(500).json({ error: 'Erro interno ao criar reunião.' });
+    }
+  },
+
+  /**
+   * GET /api/reunioes
+   * Lista reuniões com filtros por status e colegiado_id
+   */
+  async list(req, res) {
+    const { status, colegiado_id } = req.query;
+
+    try {
+      let query = `
+        SELECT 
+          r.id, 
+          r.data, 
+          r.horario, 
+          r.numero, 
+          r.tipo, 
+          r.status, 
+          r.pauta, 
+          r.local_link, 
+          r.colegiado_id, 
+          c.nome AS colegiado_nome,
+          r.created_at, 
+          r.updated_at
+        FROM reuniao r
+        JOIN colegiado c ON r.colegiado_id = c.id
+        WHERE 1=1
+      `;
+      const params = [];
+
+      if (status) {
+        params.push(status);
+        query += ` AND r.status = $${params.length}`;
+      }
+
+      if (colegiado_id) {
+        params.push(colegiado_id);
+        query += ` AND r.colegiado_id = $${params.length}`;
+      }
+
+      query += ` ORDER BY r.data DESC, r.horario DESC, r.id DESC`;
+
+      const result = await pool.query(query, params);
+      return res.status(200).json(result.rows);
+    } catch (err) {
+      console.error('Erro ao listar reuniões:', err);
+      return res.status(500).json({ error: 'Erro interno ao listar reuniões.' });
+    }
+  },
+
+  /**
+   * GET /api/reunioes/:id
+   * Retorna os detalhes de uma reunião com resumo de quórum e presenças individuais
+   */
+  async getById(req, res) {
+    const { id } = req.params;
+    const reuniaoId = Number(id);
+
+    if (isNaN(reuniaoId)) {
+      return res.status(400).json({ error: 'ID da reunião deve ser um número válido.' });
+    }
+
+    try {
+      const reuniaoRes = await pool.query(
+        `SELECT 
+           r.id, 
+           r.data, 
+           r.horario, 
+           r.numero, 
+           r.tipo, 
+           r.status, 
+           r.pauta, 
+           r.local_link, 
+           r.colegiado_id, 
+           c.nome AS colegiado_nome,
+           r.created_at, 
+           r.updated_at
+         FROM reuniao r
+         JOIN colegiado c ON r.colegiado_id = c.id
+         WHERE r.id = $1`,
+        [reuniaoId]
+      );
+
+      if (reuniaoRes.rows.length === 0) {
+        return res.status(404).json({ error: 'Reunião não encontrada.' });
+      }
+
+      const reuniao = reuniaoRes.rows[0];
+
+      // Busca as presenças registradas
+      const presencasRes = await pool.query(
+        `SELECT 
+           p.id, 
+           p.docente_id, 
+           d.nome AS docente_nome, 
+           d.siape, 
+           p.status, 
+           p.justificativa, 
+           p.created_at
+         FROM presenca p
+         JOIN docente d ON p.docente_id = d.id
+         WHERE p.reuniao_id = $1
+         ORDER BY d.nome ASC`,
+        [reuniaoId]
+      );
+
+      const presencas = presencasRes.rows;
+
+      // Calcula o quórum
+      const quorum = {
+        total: presencas.length,
+        presentes: presencas.filter((p) => p.status === 'PRESENTE').length,
+        faltas: presencas.filter((p) => p.status === 'FALTA').length,
+        justificadas: presencas.filter((p) => p.status === 'JUSTIFICADA').length,
+      };
+
+      return res.status(200).json({
+        ...reuniao,
+        quorum,
+        presencas,
+      });
+    } catch (err) {
+      console.error('Erro ao buscar reunião por ID:', err);
+      return res.status(500).json({ error: 'Erro interno ao buscar reunião.' });
+    }
+  },
+
+  /**
+   * POST /api/reunioes/:id/presencas
+   * Lança a ata de chamada e atualiza atomicamente os índices de assiduidade
+   */
+  async registrarPresencas(req, res) {
+    const { id } = req.params;
+    const reuniaoId = Number(id);
+
+    if (isNaN(reuniaoId)) {
+      return res.status(400).json({ error: 'ID da reunião deve ser um número válido.' });
+    }
+
+    const { presencas } = req.body;
+    if (!Array.isArray(presencas)) {
+      return res.status(400).json({ error: 'Lista de presenças deve ser um array.' });
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const reuniaoCheck = await client.query('SELECT * FROM reuniao WHERE id = $1', [reuniaoId]);
+      if (reuniaoCheck.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Reunião não encontrada.' });
+      }
+
+      // Passo 1: Atualiza status da reunião para CONCLUIDA
+      await client.query(
+        `UPDATE reuniao 
+         SET status = 'CONCLUIDA', updated_at = CURRENT_TIMESTAMP 
+         WHERE id = $1`,
+        [reuniaoId]
+      );
+
+      // Passo 2: Inserção em lote/upsert das presenças
+      const docentesAfetados = new Set();
+
+      for (const p of presencas) {
+        if (!p.docente_id || !p.status) continue;
+
+        docentesAfetados.add(p.docente_id);
+
+        await client.query(
+          `INSERT INTO presenca (docente_id, reuniao_id, status, justificativa)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (docente_id, reuniao_id)
+           DO UPDATE SET status = EXCLUDED.status, justificativa = EXCLUDED.justificativa`,
+          [p.docente_id, reuniaoId, p.status, p.justificativa || null]
+        );
+      }
+
+      // Passo 3: Recálculo dos índices para cada docente participante
+      for (const docenteId of docentesAfetados) {
+        await recalcularIndiceDocente(client, docenteId);
+      }
+
+      // Passo 4: Commit da transação
+      await client.query('COMMIT');
+
+      // Retorna a reunião com o novo status
+      const reuniaoAtualizada = (
+        await pool.query('SELECT * FROM reuniao WHERE id = $1', [reuniaoId])
+      ).rows[0];
+
+      return res.status(200).json(reuniaoAtualizada);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('Erro ao registrar presenças:', err);
+      return res.status(500).json({ error: 'Erro interno ao registrar presenças.' });
+    } finally {
+      client.release();
+    }
+  },
+
+  /**
+   * PUT /api/reunioes/:id
+   * Atualiza dados de agendamento ou ata da reunião
+   */
+  async update(req, res) {
+    const { id } = req.params;
+    const reuniaoId = Number(id);
+
+    if (isNaN(reuniaoId)) {
+      return res.status(400).json({ error: 'ID da reunião deve ser um número válido.' });
+    }
+
+    const { data, horario, numero, tipo, status, pauta, local_link, colegiado_id } = req.body;
+
+    try {
+      const checkR = await pool.query('SELECT * FROM reuniao WHERE id = $1', [reuniaoId]);
+      if (checkR.rows.length === 0) {
+        return res.status(404).json({ error: 'Reunião não encontrada.' });
+      }
+      const rAtual = checkR.rows[0];
+
+      const result = await pool.query(
+        `UPDATE reuniao
+         SET data = COALESCE($1, data),
+             horario = COALESCE($2, horario),
+             numero = COALESCE($3, numero),
+             tipo = COALESCE($4, tipo),
+             status = COALESCE($5, status),
+             pauta = COALESCE($6, pauta),
+             local_link = COALESCE($7, local_link),
+             colegiado_id = COALESCE($8, colegiado_id),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $9
+         RETURNING *`,
+        [
+          data || rAtual.data,
+          horario || rAtual.horario,
+          numero !== undefined ? numero : rAtual.numero,
+          tipo || rAtual.tipo,
+          status || rAtual.status,
+          pauta !== undefined ? pauta : rAtual.pauta,
+          local_link !== undefined ? local_link : rAtual.local_link,
+          colegiado_id || rAtual.colegiado_id,
+          reuniaoId,
+        ]
+      );
+
+      return res.status(200).json(result.rows[0]);
+    } catch (err) {
+      console.error('Erro ao atualizar reunião:', err);
+      return res.status(500).json({ error: 'Erro interno ao atualizar reunião.' });
+    }
+  },
+
+  /**
+   * DELETE /api/reunioes/:id
+   * Exclui uma reunião e recalcula o índice dos docentes afetados
+   */
+  async remove(req, res) {
+    const { id } = req.params;
+    const reuniaoId = Number(id);
+
+    if (isNaN(reuniaoId)) {
+      return res.status(400).json({ error: 'ID da reunião deve ser um número válido.' });
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const checkR = await client.query('SELECT id FROM reuniao WHERE id = $1', [reuniaoId]);
+      if (checkR.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Reunião não encontrada.' });
+      }
+
+      // Identifica docentes que tinham presença registrada nesta reunião
+      const docentesRes = await client.query(
+        'SELECT DISTINCT docente_id FROM presenca WHERE reuniao_id = $1',
+        [reuniaoId]
+      );
+      const docentesAfetados = docentesRes.rows.map((row) => row.docente_id);
+
+      // Deleta presenças e reunião
+      await client.query('DELETE FROM presenca WHERE reuniao_id = $1', [reuniaoId]);
+      await client.query('DELETE FROM reuniao WHERE id = $1', [reuniaoId]);
+
+      // Recalcula o índice de cada docente afetado
+      for (const docenteId of docentesAfetados) {
+        await recalcularIndiceDocente(client, docenteId);
+      }
+
+      await client.query('COMMIT');
+      return res.status(200).json({ message: 'Reunião removida com sucesso.' });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('Erro ao remover reunião:', err);
+      return res.status(500).json({ error: 'Erro interno ao remover reunião.' });
+    } finally {
+      client.release();
+    }
+  },
+};
+
+export default reunioesController;

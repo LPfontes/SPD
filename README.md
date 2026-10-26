@@ -1,0 +1,412 @@
+# 🎓 SPD - Sistema de Gestão e Assiduidade de Colegiado
+
+O **SPD** é uma solução para controle de registro de docentes, reuniões de colegiado acadêmico e presenças, gerando alertas preventivos de risco e relatórios de assiduidade.
+
+---
+
+## Sumário
+- [1. Visão Geral e Arquitetura](#1-visão-geral-e-arquitetura)
+- [2. Stack Tecnológica](#2-stack-tecnológica)
+- [3. Modelo de Dados Relacional](#3-modelo-de-dados-relacional)
+- [4. Status do Projeto & Roadmap](#4-status-do-projeto--roadmap)
+- [5. Como Executar Localmente](#5-como-executar-localmente)
+- [6. Execução dos Testes Automatizados (TDD)](#6-execução-dos-testes-automatizados-tdd)
+- [7. Documentação da API REST](#7-documentação-da-api-rest)
+- [8. Histórico de Incrementos (Changelog)](#8-histórico-de-incrementos-changelog)
+
+---
+
+## 1. Visão Geral e Arquitetura
+
+O sistema monitora a assiduidade dos membros do colegiado:
+- **Alerta de Situação de Risco (US4):** Detecta docentes que atingiram **2 faltas consecutivas**, emitindo alerta prévio antes da 3ª falta.
+- **Histórico de Infrações (US5):** Registra a ocorrência histórica quando um docente atinge **3 faltas**.
+- **Taxa de Assiduidade (US6):** Calcula a taxa percentual por docente:
+  $$\text{Taxa de Assiduidade} = \left(\frac{\text{total\_presencas}}{\text{total\_reunioes\_convocadas}}\right) \times 100$$
+- **Tabela Auxiliar Consolidada (`indice_faltas_docente`):** Materialização de métricas atualizada de forma atômica (`BEGIN ... COMMIT`) a cada alteração de presenças, garantindo dashboards em tempo real sem sobrecarga de processamento.
+
+---
+
+## 2. Stack Tecnológica
+
+- **Runtime:** Node.js (v24+ / ESM nativo)
+- **Framework Web:** Express.js
+- **Banco de Dados:** PostgreSQL 16 (Executado via Docker Compose)
+- **Driver SQL:** `pg` (node-postgres com pool de conexões)
+- **Testes & TDD:** Vitest + Supertest
+- **Containerização:** Docker e Docker Compose
+
+---
+
+## 3. Modelo de Dados Relacional
+
+```mermaid
+erDiagram
+    COLEGIADO ||--o{ DOCENTE : "possui"
+    COLEGIADO ||--o{ REUNIAO : "realiza"
+    DOCENTE ||--o{ PRESENCA : "registra"
+    REUNIAO ||--o{ PRESENCA : "contem"
+    DOCENTE ||--|| INDICE_FALTAS_DOCENTE : "mantém métricas consolidadas"
+
+    COLEGIADO {
+        int id PK
+        string nome UK
+        timestamp created_at
+    }
+
+    DOCENTE {
+        int id PK
+        string nome
+        string siape UK
+        int colegiado_id FK
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    REUNIAO {
+        int id PK
+        date data
+        time horario
+        int numero
+        enum tipo "ORDINARIA, EXTRAORDINARIA"
+        enum status "AGENDADA, CONCLUIDA, CANCELADA"
+        text pauta
+        string local_link
+        int colegiado_id FK
+    }
+
+    PRESENCA {
+        int id PK
+        int docente_id FK
+        int reuniao_id FK
+        enum status "PRESENTE, FALTA, JUSTIFICADA"
+        text justificativa
+    }
+
+    INDICE_FALTAS_DOCENTE {
+        int docente_id PK, FK
+        int total_reunioes_convocadas
+        int total_presencas
+        int total_faltas
+        int total_justificadas
+        int faltas_consecutivas_atuais
+        boolean atingiu_tres_faltas_historico
+        numeric taxa_assiduidade_geral
+        timestamp ultima_atualizacao
+    }
+```
+
+---
+
+## 4. Status do Projeto & Roadmap
+
+- [x] **Etapa 1:** Modelagem de dados e scripts DDL do banco PostgreSQL (`init.sql`).
+- [x] **Etapa 2.1:** Suíte de testes TDD e API REST para **CRUD de Docentes (US1)** e controle de colegiados.
+- [x] **Etapa 2.2:** Suíte de testes TDD e API REST para **CRUD de Reuniões e Lançamento de Presenças (US2)** com recálculo transacional do índice de faltas (US4, US5, US6).
+- [ ] **Etapa 2.3:** Endpoints analíticos (`/api/indices`, `/api/indices/risco`, `/api/relatorios/periodo`).
+- [ ] **Etapa 3:** Desenvolvimento da interface frontend (HTML5 semântico, CSS puro modular, Vanilla JS).
+- [ ] **Etapa 4:** Testes de ponta a ponta e validações finais de regras de negócio.
+
+---
+
+## 5. Como Executar Localmente
+
+### Pré-requisitos
+- Node.js 20+ instalado
+- Docker e Docker Compose instalados e em execução
+
+### Passo a Passo
+
+1. **Clonar e instalar dependências:**
+   ```bash
+   npm install
+   ```
+
+2. **Subir o banco PostgreSQL:**
+   ```bash
+   docker compose up -d
+   ```
+   *(O container aplicará automaticamente o script `src/db/init.sql`)*
+
+3. **Configuração de Variáveis de Ambiente:**
+   O arquivo `.env` já vem pré-configurado para desenvolvimento:
+   ```env
+   PORT=3000
+   NODE_ENV=development
+   DATABASE_URL=postgres://postgres:postgrespassword@localhost:5432/spd_db
+   ```
+
+4. **Iniciar o Servidor em Modo de Desenvolvimento:**
+   ```bash
+   npm run dev
+   ```
+   Acesse a API em: `http://localhost:3000/health`
+
+---
+
+## 6. Execução dos Testes Automatizados (TDD)
+
+Os testes foram desenvolvidos seguindo **Test-Driven Development (TDD)**:
+
+```bash
+# Executar suíte de testes completa
+npm test
+
+# Executar testes em modo observador contínuo (watch)
+npm run test:watch
+```
+
+**Cobertura de Testes Atual:**
+- **Docentes (US1):** 15 testes de integração cobrindo criação com transação, validações de chave única SIAPE, filtros por colegiado, busca parcial textual, consulta por ID, atualização e exclusão em cascata.
+
+---
+
+## 7. Documentação da API REST
+
+### Base URL: `http://localhost:3000/api`
+
+---
+
+### 🔹 Docentes (`/api/docentes`)
+
+#### 1. Criar Docente
+- **Método:** `POST /api/docentes`
+- **Descrição:** Cadastra um novo docente no colegiado especificado e provisiona de forma atômica seu registro na tabela `indice_faltas_docente` com valores zerados.
+- **Corpo da Requisição (JSON):**
+  ```json
+  {
+    "nome": "Prof. Alan Turing",
+    "siape": "1234567",
+    "colegiado_id": 1
+  }
+  ```
+- **Respostas:**
+  - `201 Created`:
+    ```json
+    {
+      "id": 1,
+      "nome": "Prof. Alan Turing",
+      "siape": "1234567",
+      "colegiado_id": 1,
+      "created_at": "2026-10-26T12:00:00.000Z",
+      "updated_at": "2026-10-26T12:00:00.000Z"
+    }
+    ```
+  - `400 Bad Request`: Campos obrigatórios ausentes ou colegiado inexistente.
+  - `409 Conflict`: Já existe um docente com o mesmo SIAPE.
+
+---
+
+#### 2. Listar Docentes
+- **Método:** `GET /api/docentes`
+- **Query Parameters:**
+  - `colegiado_id` *(opcional)*: Filtra docentes pertencentes ao colegiado informado. Ex.: `?colegiado_id=1`
+  - `search` *(opcional)*: Busca parcial insensível a maiúsculas por nome ou SIAPE. Ex.: `?search=Turing`
+- **Resposta:**
+  - `200 OK`:
+    ```json
+    [
+      {
+        "id": 1,
+        "nome": "Prof. Alan Turing",
+        "siape": "1234567",
+        "colegiado_id": 1,
+  /     "colegiado_nome": "Colegiado de Engenharia de Software",
+        "created_at": "2026-10-26T12:00:00.000Z",
+        "updated_at": "2026-10-26T12:00:00.000Z"
+      }
+    ]
+    ```
+
+---
+
+#### 3. Obter Docente por ID
+- **Método:** `GET /api/docentes/:id`
+- **Respostas:**
+  - `200 OK`: Detalhes completos do docente com o nome do colegiado.
+  - `404 Not Found`: Docente não localizado.
+  - `400 Bad Request`: ID não numérico.
+
+---
+
+#### 4. Atualizar Docente
+- **Método:** `PUT /api/docentes/:id`
+- **Corpo da Requisição (JSON):**
+  ```json
+  {
+    "nome": "Prof. Alan Mathison Turing",
+    "siape": "1234567",
+    "colegiado_id": 1
+  }
+  ```
+  *(Também aceita `"novo_colegiado_nome": "Nome do Colegiado"` caso o usuário selecione a opção de criar um novo colegiado na edição).*
+- **Respostas:**
+  - `200 OK`: Dados do docente atualizados.
+  - `400 Bad Request`: Colegiado inexistente ou ID inválido.
+  - `404 Not Found`: Docente inexistente.
+  - `409 Conflict`: Conflito se o novo SIAPE já estiver em uso por outro docente.
+
+---
+
+#### 5. Excluir Docente
+- **Método:** `DELETE /api/docentes/:id`
+- **Descrição:** Remove o docente e, por integridade referencial em cascata (`ON DELETE CASCADE`), remove o seu histórico em `indice_faltas_docente`.
+- **Respostas:**
+  - `200 OK`: `{"message": "Docente removido com sucesso."}`
+  - `404 Not Found`: Docente inexistente.
+
+---
+
+### 🔹 Colegiados (`/api/colegiados`) - Seletor e Normalização (3NF)
+
+Para garantir a integridade e evitar inconsistências de digitação (ex: *"Eng. de Software"*, *"Engenharia de Software"*), o sistema exige que todo docente aponte para uma chave estrangeira normalizada `colegiado_id`. 
+
+O frontend utiliza um **campo seletor (`<select>`) dinâmico** com uma opção especial **"+ Adicionar novo colegiado"**.
+
+#### 1. Listar Colegiados (Popular Seletor)
+- **Método:** `GET /api/colegiados`
+- **Descrição:** Retorna a lista de todos os colegiados ordenados alfabeticamente para popular o campo seletor do formulário.
+- **Resposta:**
+  - `200 OK`:
+    ```json
+    [
+      { "id": 2, "nome": "Colegiado de Ciência da Computação", "created_at": "..." },
+      { "id": 1, "nome": "Colegiado de Engenharia de Software", "created_at": "..." }
+    ]
+    ```
+
+#### 2. Cadastrar Novo Colegiado
+- **Método:** `POST /api/colegiados`
+- **Corpo da Requisição (JSON):**
+  ```json
+  {
+    "nome": "Colegiado de Sistemas de Informação"
+  }
+  ```
+- **Regras:**
+  - Aplica `trim()` e valida preenchimento obrigatório.
+  - Verifica unicidade *case-insensitive* (`LOWER(nome) = LOWER($1)`) para evitar duplicações sutis.
+- **Respostas:**
+  - `201 Created`: Colegiado criado com sucesso.
+  - `400 Bad Request`: Nome não informado ou em branco.
+  - `409 Conflict`: Colegiado com este nome já existe.
+
+*(Nota: O endpoint `POST /api/docentes` também suporta o parâmetro `novo_colegiado_nome` diretamente, resolvendo ou criando o colegiado normalizado em transação atômica).*
+
+---
+
+### 🔹 Reuniões e Presenças (`/api/reunioes`)
+
+Controla o ciclo de vida das reuniões de colegiado (agendamento, pautas, realização e atas de chamada com recálculo transacional do índice de faltas).
+
+#### 1. Agendar Reunião
+- **Método:** `POST /api/reunioes`
+- **Corpo da Requisição (JSON):**
+  ```json
+  {
+    "data": "2026-11-10",
+    "horario": "14:00",
+    "numero": 1,
+    "tipo": "ORDINARIA",
+    "pauta": "Aprovação do calendário e distribuição de disciplinas",
+    "local_link": "Auditório Central / Google Meet",
+    "colegiado_id": 1
+  }
+  ```
+- **Respostas:**
+  - `201 Created`: Reunião criada com status `AGENDADA`.
+  - `400 Bad Request`: Campos obrigatórios ausentes ou colegiado inexistente.
+
+#### 2. Listar Reuniões (Agenda e Linha do Tempo)
+- **Método:** `GET /api/reunioes`
+- **Query Parameters:**
+  - `status` *(opcional)*: `AGENDADA` ou `CONCLUIDA` para alimentar as duas abas da agenda no frontend.
+  - `colegiado_id` *(opcional)*: Filtra reuniões de um colegiado específico.
+- **Resposta:**
+  - `200 OK`: Lista de reuniões com dados do colegiado vinculados, ordenada cronologicamente decrescente.
+
+#### 3. Obter Detalhes da Reunião e Quórum
+- **Método:** `GET /api/reunioes/:id`
+- **Resposta:**
+  - `200 OK`: Detalhes da reunião, lista nominal de presenças e objeto consolidado de quórum:
+    ```json
+    {
+      "id": 1,
+      "data": "2026-11-10",
+      "horario": "14:00:00",
+      "numero": 1,
+      "tipo": "ORDINARIA",
+      "status": "CONCLUIDA",
+      "colegiado_nome": "Colegiado de Engenharia de Software",
+      "quorum": {
+        "total": 3,
+        "presentes": 1,
+        "faltas": 1,
+        "justificadas": 1
+      },
+      "presencas": [
+        {
+          "id": 1,
+          "docente_id": 10,
+          "docente_nome": "Prof. Alan Turing",
+          "siape": "1001",
+          "status": "PRESENTE",
+          "justificativa": null
+        }
+      ]
+    }
+    ```
+
+#### 4. Lançar Presenças da Ata (Mecanismo Transacional)
+- **Método:** `POST /api/reunioes/:id/presencas`
+- **Descrição:** Registra a chamada da reunião em transação atômica (`BEGIN ... COMMIT`), altera o status da reunião para `CONCLUIDA` e aciona o mecanismo de atualização do índice de faltas para cada docente:
+  - **PRESENTE:** Reseta `faltas_consecutivas_atuais` para 0, incrementa presenças e convocações, recalcula taxa.
+  - **FALTA:** Incrementa `total_faltas`, `total_reunioes_convocadas` e `faltas_consecutivas_atuais`. Se atingir 2 faltas consecutivas, o docente entra em **Situação de Risco (US4)**. Se atingir 3 faltas consecutivas, marca a flag histórica **`atingiu_tres_faltas_historico = TRUE` (US5)**.
+  - **JUSTIFICADA:** Reseta `faltas_consecutivas_atuais` para 0 e incrementa justificativas e convocações.
+- **Corpo da Requisição (JSON):**
+  ```json
+  {
+    "presencas": [
+      { "docente_id": 1, "status": "PRESENTE" },
+      { "docente_id": 2, "status": "FALTA" },
+      { "docente_id": 3, "status": "JUSTIFICADA", "justificativa": "Afastamento acadêmico" }
+    ]
+  }
+  ```
+- **Respostas:**
+  - `200 OK`: Reunião concluída e índices atualizados com sucesso.
+  - `404 Not Found`: Reunião inexistente.
+
+#### 5. Atualizar Dados da Reunião
+- **Método:** `PUT /api/reunioes/:id`
+- **Respostas:** `200 OK` com dados atualizados (pauta, link, etc.).
+
+#### 6. Excluir Reunião
+- **Método:** `DELETE /api/reunioes/:id`
+- **Descrição:** Exclui a reunião e recalcula automaticamente o índice de faltas e taxas de todos os docentes afetados.
+- **Respostas:** `200 OK`.
+
+---
+
+## 8. Histórico de Incrementos (Changelog)
+
+### [Etapa 2.2] - 26/10/2026
+- **Mecanismo de Assiduidade e Índices:** Implementação do serviço `src/services/indicesService.js` com transação atômica para cálculo de convocações, presenças, faltas, justificativas, taxas percentuais e monitoramento de 2 faltas consecutivas (Risco - US4) e 3 faltas históricas (Infração - US5).
+- **CRUD de Reuniões e Ata:** Implementação de `reunioesController.js` e `reunioesRoutes.js` com suporte a agendamento, listagem para Agenda/Timeline (`AGENDADA`/`CONCLUIDA`), detalhes com resumo de quórum e lançamento de chamada.
+- **Testes Automatizados (TDD):** Implementação de 11 testes em `test/reunioes.test.js`, somando um total de **34 testes automatizados** passando com 100% de cobertura de regras de negócio.
+- **Documentação:** README.md atualizado com os endpoints de reuniões, regras de quórum e changelog.
+
+### [Etapa 2.1.1] - 26/10/2026
+- **Normalização de Colegiados:** Implementação da regra do campo seletor dinâmico para controle de 3NF no cadastro de docentes.
+- **Endpoints de Colegiados:** Criação de `GET /api/colegiados` (para popular o dropdown) e `POST /api/colegiados` (validação de unicidade case-insensitive).
+- **Flexibilidade no Cadastro/Edição de Docentes:** `POST /api/docentes` e `PUT /api/docentes/:id` atualizados para aceitar `colegiado_id` existente OU `novo_colegiado_nome` de forma atômica.
+- **Testes Automatizados:** Adicionados 8 novos testes (6 em `test/colegiados.test.js` e 2 em `test/docentes.test.js`), totalizando **23 testes automatizados** rodando em Vitest com 100% de aprovação.
+- **Documentação:** README.md atualizado com os novos endpoints, exemplos de uso e regras de normalização.
+
+### [Etapa 2.1] - 26/10/2026
+- **Infraestrutura:** Criação de `docker-compose.yml` para PostgreSQL 16 e script DDL relacional `src/db/init.sql`.
+- **Banco de Dados:** Conexão transacional com `pg.Pool` e auto-inicialização de schema.
+- **Testes (TDD):** Implementação de 15 testes de integração com `Vitest` e `Supertest` para a US1.
+- **API Docentes:** Controladores, rotas e regras de negócio para criação, listagem filtrada, consulta, atualização e exclusão em cascata.
+- **Documentação:** Criação da documentação técnica e arquitetural consolidada.
+
