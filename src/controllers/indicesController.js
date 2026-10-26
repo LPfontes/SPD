@@ -1,0 +1,98 @@
+import pool from '../db/index.js';
+
+export const indicesController = {
+  /**
+   * GET /api/indices
+   * Consulta consolidada dos índices de assiduidade de todos os docentes
+   */
+  async list(req, res) {
+    const { colegiado_id } = req.query;
+
+    try {
+      let query = `
+        SELECT 
+          i.docente_id,
+          d.nome,
+          d.siape,
+          d.colegiado_id,
+          c.nome AS colegiado_nome,
+          i.total_reunioes_convocadas,
+          i.total_presencas,
+          i.total_faltas,
+          i.total_justificadas,
+          i.faltas_consecutivas_atuais,
+          i.atingiu_tres_faltas_historico,
+          i.taxa_assiduidade_geral,
+          i.ultima_atualizacao,
+          (i.faltas_consecutivas_atuais >= 2) AS em_situacao_risco
+        FROM indice_faltas_docente i
+        JOIN docente d ON i.docente_id = d.id
+        JOIN colegiado c ON d.colegiado_id = c.id
+        WHERE 1=1
+      `;
+      const params = [];
+
+      if (colegiado_id) {
+        params.push(colegiado_id);
+        query += ` AND d.colegiado_id = $${params.length}`;
+      }
+
+      query += ` ORDER BY d.nome ASC`;
+
+      const result = await pool.query(query, params);
+      return res.status(200).json(result.rows);
+    } catch (err) {
+      console.error('Erro ao consultar índices:', err);
+      return res.status(500).json({ error: 'Erro interno ao consultar índices.' });
+    }
+  },
+
+  /**
+   * GET /api/indices/risco
+   * Filtro direto dos docentes em situação de risco (2 ou mais faltas consecutivas - US4)
+   */
+  async listRisco(req, res) {
+    const { colegiado_id } = req.query;
+
+    try {
+      let query = `
+        SELECT 
+          i.docente_id,
+          d.nome,
+          d.siape,
+          d.colegiado_id,
+          c.nome AS colegiado_nome,
+          i.total_reunioes_convocadas,
+          i.total_presencas,
+          i.total_faltas,
+          i.total_justificadas,
+          i.faltas_consecutivas_atuais,
+          i.atingiu_tres_faltas_historico,
+          i.taxa_assiduidade_geral,
+          i.ultima_atualizacao,
+          TRUE AS em_situacao_risco,
+          'Alerta de Risco: Docente com faltas consecutivas. Risco iminente de infração regimental na próxima reunião.' AS alerta
+        FROM indice_faltas_docente i
+        JOIN docente d ON i.docente_id = d.id
+        JOIN colegiado c ON d.colegiado_id = c.id
+        WHERE i.faltas_consecutivas_atuais >= 2
+      `;
+      const params = [];
+
+      if (colegiado_id) {
+        params.push(colegiado_id);
+        query += ` AND d.colegiado_id = $${params.length}`;
+      }
+
+      query += ` ORDER BY i.faltas_consecutivas_atuais DESC, d.nome ASC`;
+
+      const result = await pool.query(query, params);
+      return res.status(200).json(result.rows);
+    } catch (err) {
+      console.error('Erro ao consultar docentes em risco:', err);
+      return res.status(500).json({ error: 'Erro interno ao consultar docentes em risco.' });
+    }
+  },
+};
+
+export default indicesController;

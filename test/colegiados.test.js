@@ -13,6 +13,8 @@ describe('Gestão de Colegiados (/api/colegiados) - Controle de Normalização',
   });
 
   beforeEach(async () => {
+    await pool.query('DELETE FROM presenca;');
+    await pool.query('DELETE FROM reuniao;');
     await pool.query('DELETE FROM docente;');
     await pool.query('DELETE FROM colegiado;');
   });

@@ -103,7 +103,7 @@ erDiagram
 - [x] **Etapa 1:** Modelagem de dados e scripts DDL do banco PostgreSQL (`init.sql`).
 - [x] **Etapa 2.1:** Suíte de testes TDD e API REST para **CRUD de Docentes (US1)** e controle de colegiados.
 - [x] **Etapa 2.2:** Suíte de testes TDD e API REST para **CRUD de Reuniões e Lançamento de Presenças (US2)** com recálculo transacional do índice de faltas (US4, US5, US6).
-- [ ] **Etapa 2.3:** Endpoints analíticos (`/api/indices`, `/api/indices/risco`, `/api/relatorios/periodo`).
+- [x] **Etapa 2.3:** Endpoints analíticos (`/api/indices`, `/api/indices/risco`, `/api/relatorios/periodo`).
 - [ ] **Etapa 3:** Desenvolvimento da interface frontend (HTML5 semântico, CSS puro modular, Vanilla JS).
 - [ ] **Etapa 4:** Testes de ponta a ponta e validações finais de regras de negócio.
 
@@ -388,7 +388,94 @@ Controla o ciclo de vida das reuniões de colegiado (agendamento, pautas, realiz
 
 ---
 
+### 🔹 Índices e Relatórios Analíticos (`/api/indices` e `/api/relatorios`)
+
+Módulo analítico que subsidia os painéis de controle, alertas visuais de risco para os secretários de colegiado e relatórios oficiais de prestação de contas.
+
+#### 1. Consulta Consolidada dos Índices
+- **Método:** `GET /api/indices`
+- **Query Parameters:**
+  - `colegiado_id` *(opcional)*: Filtra índices pelo colegiado.
+- **Resposta:**
+  - `200 OK`: Lista consolidada de métricas de todos os docentes com flags de risco e infração histórica:
+    ```json
+    [
+      {
+        "docente_id": 1,
+        "nome": "Prof. Alan Turing",
+        "siape": "1001",
+        "colegiado_id": 1,
+        "colegiado_nome": "Colegiado de Engenharia de Software",
+        "total_reunioes_convocadas": 4,
+        "total_presencas": 4,
+        "total_faltas": 0,
+        "total_justificadas": 0,
+        "faltas_consecutivas_atuais": 0,
+        "atingiu_tres_faltas_historico": false,
+        "taxa_assiduidade_geral": "100.00",
+        "em_situacao_risco": false,
+        "ultima_atualizacao": "2026-10-26T12:00:00.000Z"
+      }
+    ]
+    ```
+
+#### 2. Filtro de Docentes em Situação de Risco (US4)
+- **Método:** `GET /api/indices/risco`
+- **Descrição:** Filtro direto que retorna exclusivamente os docentes com **2 ou mais faltas consecutivas**, indicando que uma falta na próxima reunião incorrerá em perda de mandato/infração regimental.
+- **Query Parameters:**
+  - `colegiado_id` *(opcional)*: Filtra por colegiado.
+- **Resposta:**
+  - `200 OK`: Array de docentes em risco com mensagem de alerta parametrizada para badges no frontend:
+    ```json
+    [
+      {
+        "docente_id": 2,
+        "nome": "Prof. Faltoso Santos",
+        "siape": "1002",
+        "colegiado_id": 1,
+        "colegiado_nome": "Colegiado de Engenharia de Software",
+        "faltas_consecutivas_atuais": 2,
+        "em_situacao_risco": true,
+        "alerta": "Alerta de Risco: Docente com faltas consecutivas. Risco iminente de infração regimental na próxima reunião."
+      }
+    ]
+    ```
+
+#### 3. Relatório Parametrizado por Período (US3 e US6)
+- **Método:** `GET /api/relatorios/periodo`
+- **Descrição:** Realiza o cálculo dinâmico de assiduidade e volume de faltas considerando apenas as reuniões concluídas dentro do intervalo de datas especificado.
+- **Query Parameters:**
+  - `data_inicio` *(obrigatório)*: Data inicial no formato `YYYY-MM-DD`.
+  - `data_fim` *(obrigatório)*: Data final no formato `YYYY-MM-DD`.
+  - `colegiado_id` *(opcional)*: Filtro por colegiado.
+- **Respostas:**
+  - `200 OK`:
+    ```json
+    [
+      {
+        "docente_id": 1,
+        "nome": "Prof. Alan Turing",
+        "siape": "1001",
+        "colegiado_id": 1,
+        "colegiado_nome": "Colegiado de Engenharia de Software",
+        "total_reunioes_periodo": 3,
+        "total_presencas_periodo": 3,
+        "total_faltas_periodo": 0,
+        "total_justificadas_periodo": 0,
+        "taxa_assiduidade_periodo": "100.00"
+      }
+    ]
+    ```
+  - `400 Bad Request`: Parâmetros de data ausentes ou `data_inicio` posterior a `data_fim`.
+
+---
+
 ## 8. Histórico de Incrementos (Changelog)
+
+### [Etapa 2.3] - 26/10/2026
+- **Endpoints Analíticos:** Implementação de `GET /api/indices` (consolidação geral), `GET /api/indices/risco` (alerta preventivo de 2 faltas consecutivas - US4) e `GET /api/relatorios/periodo` (cálculo sob demanda de faltas e taxas por período - US3 e US6).
+- **Testes Automatizados (TDD):** Implementação de 8 testes analíticos em `test/indices.test.js`, atingindo **42 testes automatizados** com 100% de aprovação.
+- **Documentação:** Atualização do README.md com contratos e esquemas dos endpoints analíticos.
 
 ### [Etapa 2.2] - 26/10/2026
 - **Mecanismo de Assiduidade e Índices:** Implementação do serviço `src/services/indicesService.js` com transação atômica para cálculo de convocações, presenças, faltas, justificativas, taxas percentuais e monitoramento de 2 faltas consecutivas (Risco - US4) e 3 faltas históricas (Infração - US5).
