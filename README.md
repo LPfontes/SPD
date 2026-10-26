@@ -58,9 +58,9 @@ SPD/
 
 ## 2. Stack Tecnológica
 
-- **Backend:** Node.js (v24+ / ESM), Express.js, Tesseract.js (OCR local), Multer, pg (node-postgres).
+- **Backend:** Node.js (v24+ / ESM), Express.js, Tesseract.js (OCR local), Sharp (processamento e convolução de imagem), Multer, pg (node-postgres).
 - **Banco de Dados:** PostgreSQL 16 (Docker Compose).
-- **Testes & TDD:** Vitest + Supertest (52 testes automatizados com 100% de aprovação).
+- **Testes & TDD:** Vitest + Supertest (56 testes automatizados com 100% de aprovação em 6 suítes).
 - **Frontend:** Vanilla HTML5 semântico, Vanilla CSS3 (Design Minimalista, Cores `#284977`, `#D0E0F7`, `#ff9900`, sem glassmorphism, zero ícones, Dark Mode e White Mode) e Vanilla JavaScript ES6+.
 
 
@@ -594,6 +594,15 @@ Módulo de processamento óptico **100% local (Tesseract.js)** para digitalizaç
 ---
 
 ## 8. Histórico de Incrementos (Changelog)
+
+### [Etapa 3.1 - Detecção de Grade Sobel, Decomposição de Células e Reparo de OCR] - 26/10/2026
+- **Interface Tabs Dinâmica:** Transformação do `hero-actions-grid` em cabeçalho interativo de abas (`Cadastrar Frequência`, `Presenças` e `Relatórios`), permitindo assumir a tela principal dinamicamente mantendo a identidade visual minimalista.
+- **Detecção de Grade por Filtros de Sobel:** Implementação da função `detectarGradeSobel()` com convoluções de gradiente vertical ($S_x$) e horizontal ($S_y$) para isolar com precisão matemática as 4 colunas da folha (Ordem, Nome, SIAPE, Assinatura) e as linhas divisórias da grade.
+- **Decomposição em Células:** Implementação de `decomporTabelaEmPartes()`, que mapeia caixas delimitadoras (`bounding boxes`) e métricas para cada célula individual de cada docente/servidor.
+- **Detecção de Assinatura por Densidade de Tinta (*Stroke Density*):** Medição de pixels escuros nas células de assinatura, confirmando presença (`PRESENTE` vs `FALTA`) sem depender de OCR em traços cursivos.
+- **Supressão de Linhas de Grade (*Inpainting*):** Mascaramento das barras verticais antes do Tesseract para eliminar caracteres parasitas como `|`, `[`, `]`, `I` que corrompiam números como `05` em `OS`.
+- **Matriz de Reparação de Dígitos (`repararSiapeOcr`):** Correção automática de substituições fonéticas/visuais de OCR em SIAPEs (ex.: `TO7226` &rarr; `707226`, `S0269` &rarr; `50269`, `l048500` &rarr; `1048500`).
+- **Testes Automatizados:** Suíte expandida para **56 testes automatizados** com 100% de aprovação no Vitest.
 
 ### [Etapa 3 - Separação Frontend & Backend e Página de Abertura] - 26/10/2026
 - **Desacoplamento Arquitetural:** Separação explícita do projeto nas pastas `backend/` (API REST, DB, OCR, Vitest) e `frontend/` (HTML5, CSS3, JS).

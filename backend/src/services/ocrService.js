@@ -1,4 +1,5 @@
-import { createWorker } from 'tesseract.js';
+import { createWorker, PSM } from 'tesseract.js';
+import sharp from 'sharp';
 import pool from '../db/index.js';
 
 /**
@@ -11,6 +12,37 @@ export function normalizarTexto(texto) {
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
+}
+
+/**
+ * Repara tokens de SIAPE com erros típicos de substituição de OCR
+ * Exemplo: 'TO7226' -> '707226' (T->7, O->0), 'S0269' -> '50269' (S->5), 'l048500' -> '1048500'
+ */
+export function repararSiapeOcr(token) {
+  if (!token) return null;
+  const limpo = token.trim().replace(/[.,;:|/_\-]+$/, '').replace(/^[.,;:|/_\-]+/, '');
+  if (/^\d{5,8}$/.test(limpo)) return limpo;
+
+  // Substituições comuns de OCR em campos numéricos (5 a 8 caracteres)
+  if (/^[0-9OoDIl|!ZzEASsGbTtBgq]{5,8}$/.test(limpo)) {
+    const mapaConfusao = {
+      O: '0', o: '0', D: '0',
+      I: '1', l: '1', '|': '1', '!': '1',
+      Z: '2', z: '2',
+      E: '3',
+      A: '4',
+      S: '5', s: '5',
+      G: '6', b: '6',
+      T: '7', t: '7',
+      B: '8',
+      g: '9', q: '9',
+    };
+    const reparado = limpo.replace(/[OoDIl|!ZzEASsGbTtBgq]/g, (m) => mapaConfusao[m] || m);
+    if (/^\d{5,8}$/.test(reparado)) {
+      return reparado;
+    }
+  }
+  return null;
 }
 
 /**
@@ -75,12 +107,7 @@ export function extrairLinhasDocentes(linhasTexto) {
   for (let linha of linhasTexto) {
     if (!linha || linha.trim().length === 0) continue;
 
-    // Ignora linhas de cabeçalho puro de colunas
-    if (/^\s*(?:N\.?\s+)?NOME\s+(?:SIAPE|NOME\/SIAPE)\s+ASSINATURA/i.test(linha)) {
-      continue;
-    }
-
-    // Caso especial: linha fundida contendo "TÉCNICOS-ADMINISTRATIVO ... TÉCNICO EM ENFERMAGEM ..."
+    // Caso especial: linha fundida contendo cabeçalho TAE e primeiro TAE
     if (linha.includes('TÉCNICO EM ENFERMAGEM') && linha.includes('TÉCNICO')) {
       const idx = linha.indexOf('TÉCNICO EM ENFERMAGEM');
       if (idx > 0) {
@@ -88,78 +115,160 @@ export function extrairLinhasDocentes(linhasTexto) {
       }
     }
 
-    // 1. Padrão com número de ordem no início: "01 Andréa Mendes Araújo 17467132 [ASSINATURA]"
-    // ou "14 Juliana Nunes Abath Cananéa  - "
+    // Ignora linha de cabeçalho de colunas e seções administrativas sem SIAPE
+    if (/^\s*(?:N\.?\s+)?NOME\s+(?:SIAPE|NOME\/SIAPE)?\s+ASSINATURA/i.test(linha) ||
+        (/(?:ASSINATURA|NOME[\s\/]*SIAPE|NOWE|NOWERIAPE|ADMINISTRATI[VW]O)/i.test(linha) && !/\b\d{5,8}\b/.test(linha))) {
+      continue;
+    }
+    if (/^\s*(?:UNIVERSIDADE|CENTRO PROFISSIONAL|ESCOLA T[EÉ]CNICA|DEPARTAMENTO DE REGISTRO|FREQU[EÊ]NCIA DO COLEGIADO|PROMO[CÇ][AÃ]O|ASSIST[EÊ]NCIA|DRPAS|CPT-ETS|\d{1,2}[ªºaA°]?\s*Reuni[ãa]o|PRESENCIAL|Dia\s+\d{1,2}|\b\d{1,2}h\b)/i.test(linha)) {
+      continue;
+    }
+
+    // 1. Padrão com número de ordem no início: "01 Andréa Mendes Araújo 17467132 [ASSINATURA]" ou com traço "14 Juliana Nunes ... - "
+    // ou com token numérico com OCR ruidoso (ex: TO7226, S0269)
     const matchComNumero = linha.match(/^\s*(\d{1,2})\s+([A-Za-zÀ-ÿ\s\.\-]+?)\s+(?:(\d{5,8})|(-))\s*(.*)$/);
+    let numOrdem1 = null;
+    let nomeLimpo1 = null;
+    let siape1 = null;
+    let aposSiape1 = '';
 
     if (matchComNumero) {
-      const numOrdem = parseInt(matchComNumero[1], 10);
-      const nomeLimpo = matchComNumero[2].trim().replace(/\s+/g, ' ');
-      const siape = matchComNumero[3] || null;
-      const aposSiape = (matchComNumero[5] || '').trim().toUpperCase();
+      numOrdem1 = parseInt(matchComNumero[1], 10);
+      nomeLimpo1 = matchComNumero[2].trim().replace(/\s+/g, ' ');
+      siape1 = matchComNumero[3] || null;
+      aposSiape1 = (matchComNumero[5] || '').trim().toUpperCase();
+    } else {
+      // Procura tokens com possíveis substituições de OCR no SIAPE (ex: TO7226, S0269)
+      const tokensLinha = linha.trim().split(/\s+/);
+      if (tokensLinha.length >= 3 && /^\d{1,2}$/.test(tokensLinha[0])) {
+        for (let i = tokensLinha.length - 1; i >= 1; i--) {
+          const siapeCandidato = repararSiapeOcr(tokensLinha[i]);
+          if (siapeCandidato) {
+            numOrdem1 = parseInt(tokensLinha[0], 10);
+            nomeLimpo1 = tokensLinha.slice(1, i).join(' ').trim().replace(/\s+/g, ' ');
+            siape1 = siapeCandidato;
+            aposSiape1 = tokensLinha.slice(i + 1).join(' ').trim().toUpperCase();
+            break;
+          }
+        }
+      }
+    }
 
+    if (nomeLimpo1 && nomeLimpo1.length >= 2) {
       let statusSugerido = 'FALTA';
       let justificativa = null;
 
-      if (/AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO/i.test(aposSiape)) {
+      if (/AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO/i.test(aposSiape1)) {
         statusSugerido = 'JUSTIFICADA';
-        if (/AFASTAMENTO/i.test(aposSiape)) justificativa = 'AFASTAMENTO';
-        else if (/LICEN/i.test(aposSiape)) justificativa = 'LICENÇA';
-        else if (/ATESTADO/i.test(aposSiape)) justificativa = 'ATESTADO MÉDICO';
-        else justificativa = aposSiape;
-      } else if (aposSiape.length > 0 && aposSiape !== '-' && aposSiape !== '.') {
+        if (/AFASTAMENTO/i.test(aposSiape1)) justificativa = 'AFASTAMENTO';
+        else if (/LICEN/i.test(aposSiape1)) justificativa = 'LICENÇA';
+        else if (/ATESTADO/i.test(aposSiape1)) justificativa = 'ATESTADO MÉDICO';
+        else justificativa = aposSiape1;
+      } else if (aposSiape1.length > 0 && aposSiape1 !== '-' && aposSiape1 !== '.') {
         statusSugerido = 'PRESENTE';
       }
 
       docentesEncontrados.push({
-        ordem: numOrdem,
-        nome_lido: nomeLimpo,
-        siape_lido: siape,
+        ordem: numOrdem1,
+        nome_lido: nomeLimpo1,
+        siape_lido: siape1,
         status_sugerido: statusSugerido,
         justificativa,
       });
       continue;
     }
 
-    // 2. Padrão para Técnicos Administrativos ou linhas sem número de ordem
-    // Ex: "TÉCNICO EM ENFERMAGEM Aline Paiva Feitosa  - 1759079"
-    // ou "TÉCNICO EM CUIDADOS DE IDOSOS Liana Oliveira Biam - 1761550"
-    const matchSiape = linha.match(/\b(\d{5,8})\b/);
-    if (matchSiape) {
-      const siape = matchSiape[1];
-      const indexSiape = linha.indexOf(siape);
+    // 2. Padrão para Técnicos Administrativos no formato limpo
+    const matchSiapeLimpo = linha.match(/\b(\d{5,8})\b/);
+    if (matchSiapeLimpo && !linha.includes('[') && !linha.includes('|')) {
+      const siape2 = matchSiapeLimpo[1];
+      const indexSiape = linha.indexOf(siape2);
       let antesSiape = linha.substring(0, indexSiape).trim();
 
-      // Remove prefixos de cargo conhecidos sem consumir o nome do servidor
       antesSiape = antesSiape.replace(
         /^(?:TÉCNICO\s+(?:EM\s+)?(?:ENFERMAGEM|CUIDADOS\s+DE\s+IDOSOS|[A-Za-zÀ-ÿ]+(?:\s+DE\s+[A-Za-zÀ-ÿ]+)?)|REPRESENTANTE\s+DISCENTE)\s*[-–_\|]*\s*/i,
         ''
       );
       antesSiape = antesSiape.replace(/^TÉCNICO\s+/i, '');
       antesSiape = antesSiape.replace(/[-–_\|]+$/, '').trim();
-      const nomeLimpo = antesSiape.replace(/^\d+[\s\.\-]+/, '').trim().replace(/\s+/g, ' ');
+      const nomeLimpo2 = antesSiape.replace(/^\d+[\s\.\-]+/, '').trim().replace(/\s+/g, ' ');
 
-      const aposSiape = linha.substring(indexSiape + siape.length).trim().toUpperCase();
+      const aposSiape2 = linha.substring(indexSiape + siape2.length).trim().toUpperCase();
 
       let statusSugerido = 'FALTA';
       let justificativa = null;
 
-      if (/AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO/i.test(aposSiape)) {
+      if (/AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO/i.test(aposSiape2)) {
         statusSugerido = 'JUSTIFICADA';
-        justificativa = /AFASTAMENTO/i.test(aposSiape) ? 'AFASTAMENTO' : aposSiape;
-      } else if (aposSiape.length > 0 && aposSiape !== '-' && aposSiape !== '.') {
+        justificativa = /AFASTAMENTO/i.test(aposSiape2) ? 'AFASTAMENTO' : aposSiape2;
+      } else if (aposSiape2.length > 0 && aposSiape2 !== '-' && aposSiape2 !== '.') {
         statusSugerido = 'PRESENTE';
       }
 
-      if (nomeLimpo.length >= 3) {
+      if (nomeLimpo2.length >= 3) {
         docentesEncontrados.push({
           ordem: null,
-          nome_lido: nomeLimpo,
-          siape_lido: siape,
+          nome_lido: nomeLimpo2,
+          siape_lido: siape2,
           status_sugerido: statusSugerido,
           justificativa,
         });
+        continue;
       }
+    }
+
+    // 3. Fallback para linhas com artefatos de tabela OCR (letras, pipes e colunas fundidas)
+    let limpa = linha.replace(/[\[\]\|_—–]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (limpa.length < 3) continue;
+
+    let statusSugerido = 'FALTA';
+    let justificativa = null;
+
+    if (/AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO/i.test(limpa)) {
+      statusSugerido = 'JUSTIFICADA';
+      if (/AFASTAMENTO/i.test(limpa)) justificativa = 'AFASTAMENTO';
+      else if (/LICEN/i.test(limpa)) justificativa = 'LICENÇA';
+      else if (/ATESTADO/i.test(limpa)) justificativa = 'ATESTADO MÉDICO';
+      else justificativa = 'AFASTAMENTO/JUSTIFICADA';
+    }
+
+    const matchSiape = limpa.match(/\b(\d{5,8})\b/);
+    let siape3 = matchSiape ? matchSiape[1] : null;
+
+    if (!siape3) {
+      const tokensLimpos = limpa.split(/\s+/);
+      for (const t of tokensLimpos) {
+        const reparado = repararSiapeOcr(t);
+        if (reparado) {
+          siape3 = reparado;
+          limpa = limpa.replace(t, '').trim();
+          break;
+        }
+      }
+    }
+
+    let nomeLimpo3 = limpa
+      .replace(/^(?:[0-9]{1,2}|o[ra]|os|o[0-9]|=[a-z0-9]+|[a-z]{1,2})\s+/i, '')
+      .replace(/^(?:T[EÉ]CNICO\s+(?:EM\s+)?[A-Za-zÀ-ÿ\s]+|REPRESENTANTE\s+DISCENTE)\s*[-–_\|]*\s*/i, '')
+      .trim();
+
+    nomeLimpo3 = nomeLimpo3.replace(/^T(?=[a-zA-ZÀ-ÿ]{3,})/i, '');
+
+    if (siape3) {
+      nomeLimpo3 = nomeLimpo3.replace(siape3, '').trim();
+    }
+    // Remove palavras de justificativa que possam ter ficado no nome
+    nomeLimpo3 = nomeLimpo3.replace(/\b(?:AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO)\b/gi, '').trim();
+    nomeLimpo3 = nomeLimpo3.replace(/[-–_\|\.,]+$/, '').replace(/\s+[a-z]{1,2}$/i, '').trim();
+
+    if (nomeLimpo3.length >= 3) {
+      docentesEncontrados.push({
+        ordem: null,
+        nome_lido: nomeLimpo3,
+        siape_lido: siape3,
+        status_sugerido: statusSugerido,
+        justificativa,
+      });
     }
   }
 
@@ -172,32 +281,119 @@ export function extrairLinhasDocentes(linhasTexto) {
 export async function reconciliarComBanco(itensExtraidos, colegiadoId = null) {
   const reconciliados = [];
 
-  for (const item of itensExtraidos) {
-    let docenteBanco = null;
-
-    // 1. Busca prioritária por SIAPE
-    const resSiape = await pool.query(
-      `SELECT d.id, d.nome, d.siape, d.colegiado_id, c.nome AS colegiado_nome
+  const params = colegiadoId ? [colegiadoId] : [];
+  const sql = colegiadoId
+    ? `SELECT d.id, d.nome, d.siape, d.colegiado_id, c.nome AS colegiado_nome
        FROM docente d
        JOIN colegiado c ON d.colegiado_id = c.id
-       WHERE d.siape = $1`,
-      [item.siape_lido]
-    );
+       WHERE d.colegiado_id = $1`
+    : `SELECT d.id, d.nome, d.siape, d.colegiado_id, c.nome AS colegiado_nome
+       FROM docente d
+       JOIN colegiado c ON d.colegiado_id = c.id`;
 
-    if (resSiape.rows.length > 0) {
-      docenteBanco = resSiape.rows[0];
-    } else {
-      // 2. Fallback: busca por similaridade de nome
-      const resNome = await pool.query(
-        `SELECT d.id, d.nome, d.siape, d.colegiado_id, c.nome AS colegiado_nome
-         FROM docente d
-         JOIN colegiado c ON d.colegiado_id = c.id
-         WHERE d.nome ILIKE $1`,
-        [`%${item.nome_lido}%`]
-      );
-      if (resNome.rows.length > 0) {
-        docenteBanco = resNome.rows[0];
+  const todosDocentes = (await pool.query(sql, params)).rows;
+
+  function normalizar(str) {
+    return (str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function levenshtein(a, b) {
+    if (Math.abs(a.length - b.length) > 3) return 99;
+    const m = a.length;
+    const n = b.length;
+    const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+    for (let i = 0; i <= m; i++) dp[i][0] = i;
+    for (let j = 0; j <= n; j++) dp[0][j] = j;
+    for (let i = 1; i <= m; i++) {
+      for (let j = 1; j <= n; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
       }
+    }
+    return dp[m][n];
+  }
+
+  function calcularSimilaridade(s1, s2) {
+    const n1 = normalizar(s1);
+    const n2 = normalizar(s2);
+    if (!n1 || !n2) return 0;
+    if (n1 === n2) return 1.0;
+    if (n1.includes(n2) || n2.includes(n1)) return 0.85;
+
+    const words1 = n1.split(' ').filter((w) => w.length > 2);
+    const words2 = n2.split(' ').filter((w) => w.length > 2);
+    if (words1.length === 0 || words2.length === 0) return 0;
+
+    let matches = 0;
+    for (const w1 of words1) {
+      if (words2.some((w2) => w2.includes(w1) || w1.includes(w2) || levenshtein(w1, w2) <= 2)) {
+        matches++;
+      }
+    }
+    return matches / Math.min(words1.length, words2.length);
+  }
+
+  const docentesJaVinculados = new Set();
+
+  // Um nome lido é considerado ruído se não tiver ao menos 2 palavras com 3+ letras (ex.: "esse", "NO RR")
+  // ou se contiver termos de cabeçalho de tabela
+  function pareceNome(nome) {
+    const norm = normalizar(nome);
+    if (/(?:assinatura|nowe|siape|administrati|colegiado|frequencia)/i.test(norm)) {
+      return false;
+    }
+    return (norm.match(/[a-z]{3,}/g) || []).length >= 2;
+  }
+
+  for (const item of itensExtraidos) {
+    let docenteBanco = null;
+    const siapeNormalizado = repararSiapeOcr(item.siape_lido) || item.siape_lido;
+
+    // 1. Busca prioritária por SIAPE exato ou reparado
+    if (siapeNormalizado) {
+      docenteBanco = todosDocentes.find((d) => d.siape === siapeNormalizado && !docentesJaVinculados.has(d.id));
+    }
+
+    // 2. SIAPE aproximado (OCR trocou/omitiu 1 dígito), confirmado por similaridade de nome
+    if (!docenteBanco && siapeNormalizado) {
+      docenteBanco = todosDocentes.find(
+        (d) =>
+          !docentesJaVinculados.has(d.id) &&
+          /^\d+$/.test(d.siape || '') &&
+          levenshtein(d.siape, siapeNormalizado) <= 1 &&
+          calcularSimilaridade(item.nome_lido, d.nome) >= 0.4
+      );
+    }
+
+    // 3. Fallback inteligente: busca por similaridade de nome
+    if (!docenteBanco) {
+      let melhorScore = 0;
+      let melhorDocente = null;
+
+      for (const d of todosDocentes) {
+        if (docentesJaVinculados.has(d.id)) continue;
+        const score = calcularSimilaridade(item.nome_lido, d.nome);
+        if (score > melhorScore) {
+          melhorScore = score;
+          melhorDocente = d;
+        }
+      }
+
+      if (melhorScore >= 0.55) {
+        docenteBanco = melhorDocente;
+      }
+    }
+
+    if (docenteBanco) {
+      docentesJaVinculados.add(docenteBanco.id);
+    } else if (!pareceNome(item.nome_lido)) {
+      continue; // descarta ruído de OCR
     }
 
     reconciliados.push({
@@ -218,35 +414,369 @@ export async function reconciliarComBanco(itensExtraidos, colegiadoId = null) {
 }
 
 /**
+ * Prepara a imagem para o OCR: corrige rotação EXIF (fotos de celular),
+ * converte para tons de cinza e normaliza o contraste.
+ * Formatos não suportados pelo Tesseract (WEBP, HEIC, TIFF etc.) são convertidos para PNG.
+ */
+export async function prepararImagem(imagemInput) {
+  try {
+    return await sharp(imagemInput).rotate().grayscale().normalize().png().toBuffer();
+  } catch (err) {
+    console.warn('Pré-processamento da imagem falhou, usando original:', err.message);
+    return imagemInput;
+  }
+}
+
+// Passadas de OCR complementares:
+// - AUTO: analisa o layout de colunas; lê melhor SIAPEs e a coluna de assinatura.
+// - SINGLE_BLOCK: lê a tabela como bloco único; recupera linhas que o modo AUTO fragmenta (ex.: TAEs).
+const PASSADAS_OCR = [
+  { nome: 'layout_automatico', psm: PSM.AUTO },
+  { nome: 'bloco_unico', psm: PSM.SINGLE_BLOCK },
+];
+
+/**
+ * Prioridade de status ao mesclar leituras do mesmo docente.
+ */
+const PRIORIDADE_STATUS = { JUSTIFICADA: 3, PRESENTE: 2, FALTA: 1 };
+
+/**
+ * Mescla os resultados reconciliados de várias passadas de OCR.
+ * A primeira passada é a principal; as demais apenas complementam docentes não encontrados
+ * ou acrescentam justificativas que a principal não leu.
+ */
+export function mesclarPassadas(resultadosPorPassada) {
+  const porDocente = new Map();
+  const naoEncontrados = [];
+  const siapesNaoEncontrados = new Set();
+
+  resultadosPorPassada.forEach((presencas, idxPassada) => {
+    for (const p of presencas) {
+      if (p.cadastrado_no_sistema) {
+        const existente = porDocente.get(p.docente_id);
+        if (!existente) {
+          porDocente.set(p.docente_id, { ...p });
+        } else if (p.status === 'JUSTIFICADA' && existente.status !== 'JUSTIFICADA') {
+          existente.status = 'JUSTIFICADA';
+          existente.justificativa = p.justificativa;
+        } else if (
+          idxPassada > 0 &&
+          PRIORIDADE_STATUS[p.status] > PRIORIDADE_STATUS[existente.status] &&
+          p.status !== 'PRESENTE'
+        ) {
+          // Passadas secundárias não promovem para PRESENTE (evita falso positivo por ruído)
+          existente.status = p.status;
+        }
+        continue;
+      }
+
+      // Não encontrados: usa a passada principal e, das secundárias, apenas os que têm SIAPE inédito
+      if (idxPassada > 0 && (!p.siape_lido || siapesNaoEncontrados.has(p.siape_lido))) continue;
+      if (p.siape_lido) siapesNaoEncontrados.add(p.siape_lido);
+      naoEncontrados.push(p);
+    }
+  });
+
+  // Remove não encontrados cujo SIAPE acabou reconhecido em outra passada
+  const siapesReconhecidos = new Set([...porDocente.values()].map((p) => p.siape));
+  const naoEncontradosFiltrados = naoEncontrados.filter((p) => !p.siape_lido || !siapesReconhecidos.has(p.siape_lido));
+
+  return [...porDocente.values(), ...naoEncontradosFiltrados];
+}
+
+/**
+ * Detecta as linhas e colunas da tabela utilizando filtros de gradiente Sobel (X e Y).
+ * - Sobel X localiza as divisórias verticais entre as colunas: Ordem, Nome, SIAPE e Assinatura.
+ * - Sobel Y localiza as divisórias horizontais que separam as linhas de cada docente/servidor.
+ * - Produz uma versão da imagem com as divisórias verticais suprimidas para eliminar artefatos '|' e '[' no OCR.
+ * - Calcula a densidade de tinta de cada célula de assinatura.
+ */
+export async function detectarGradeSobel(imagemBuffer) {
+  try {
+    const { data, info } = await sharp(imagemBuffer)
+      .grayscale()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    const { width, height } = info;
+    if (width < 200 || height < 200) {
+      return {
+        gradeDetectada: false,
+        colunas: null,
+        divisoriasVerticais: [],
+        divisoriasHorizontais: [],
+        assinaturasPorLinha: [],
+        bufferSemLinhas: imagemBuffer,
+      };
+    }
+
+    // 1. Sobel X para divisórias verticais de colunas
+    const vertSum = new Float64Array(width);
+    for (let y = 1; y < height - 1; y++) {
+      for (let x = 1; x < width - 1; x++) {
+        const gx =
+          -1 * data[(y - 1) * width + (x - 1)] + 1 * data[(y - 1) * width + (x + 1)] +
+          -2 * data[y * width + (x - 1)]       + 2 * data[y * width + (x + 1)] +
+          -1 * data[(y + 1) * width + (x - 1)] + 1 * data[(y + 1) * width + (x + 1)];
+        const absGx = Math.abs(gx);
+        if (absGx > 140) vertSum[x] += absGx;
+      }
+    }
+
+    const picosV = [];
+    const limiarV = height * 200;
+    for (let x = 5; x < width - 5; x++) {
+      if (vertSum[x] > limiarV) {
+        if (picosV.length === 0 || x - picosV[picosV.length - 1].x > 12) {
+          picosV.push({ x, val: vertSum[x] });
+        } else if (vertSum[x] > picosV[picosV.length - 1].val) {
+          picosV[picosV.length - 1] = { x, val: vertSum[x] };
+        }
+      }
+    }
+
+    if (picosV.length < 4) {
+      return {
+        gradeDetectada: false,
+        colunas: null,
+        divisoriasVerticais: [],
+        divisoriasHorizontais: [],
+        assinaturasPorLinha: [],
+        bufferSemLinhas: imagemBuffer,
+      };
+    }
+
+    const xLinhas = picosV.map((p) => p.x);
+    const xMin = xLinhas[0];
+    const xMax = xLinhas[xLinhas.length - 1];
+    const tableWidth = xMax - xMin;
+
+    // 2. Sobel Y para divisórias horizontais de linhas
+    const horizSum = new Float64Array(height);
+    for (let y = 1; y < height - 1; y++) {
+      for (let x = xMin; x <= xMax; x++) {
+        const gy =
+          -1 * data[(y - 1) * width + (x - 1)] - 2 * data[(y - 1) * width + x] - 1 * data[(y - 1) * width + (x + 1)] +
+           1 * data[(y + 1) * width + (x - 1)] + 2 * data[(y + 1) * width + x] + 1 * data[(y + 1) * width + (x + 1)];
+        const absGy = Math.abs(gy);
+        if (absGy > 130) horizSum[y] += absGy;
+      }
+    }
+
+    const picosH = [];
+    const limiarH = tableWidth * 250;
+    for (let y = Math.floor(height * 0.15); y < height - 10; y++) {
+      if (horizSum[y] > limiarH) {
+        if (picosH.length === 0 || y - picosH[picosH.length - 1].y > 8) {
+          picosH.push({ y, val: horizSum[y] });
+        } else if (horizSum[y] > picosH[picosH.length - 1].val) {
+          picosH[picosH.length - 1] = { y, val: horizSum[y] };
+        }
+      }
+    }
+
+    const yLinhas = picosH.map((p) => p.y);
+
+    const colunas = {
+      borda_esquerda: xLinhas[0],
+      ordem: { x1: xLinhas[0], x2: xLinhas[1] },
+      nome: { x1: xLinhas[1], x2: xLinhas[2] },
+      siape: { x1: xLinhas[2], x2: xLinhas[3] },
+      assinatura: { x1: xLinhas[3], x2: xLinhas[xLinhas.length - 1] },
+      borda_direita: xLinhas[xLinhas.length - 1],
+    };
+
+    // 3. Mede densidade de tinta das células de assinatura
+    const assinaturasPorLinha = [];
+    if (yLinhas.length >= 2) {
+      const xAssinatura1 = colunas.assinatura.x1 + 3;
+      const xAssinatura2 = colunas.assinatura.x2 - 3;
+      for (let i = 0; i < yLinhas.length - 1; i++) {
+        const y1 = yLinhas[i] + 2;
+        const y2 = yLinhas[i + 1] - 2;
+        let totalPixels = 0;
+        let darkPixels = 0;
+        for (let py = y1; py <= y2; py++) {
+          for (let px = xAssinatura1; px <= xAssinatura2; px++) {
+            totalPixels++;
+            if (data[py * width + px] < 140) darkPixels++;
+          }
+        }
+        const densidade = totalPixels > 0 ? darkPixels / totalPixels : 0;
+        assinaturasPorLinha.push({
+          linha_indice: i + 1,
+          y1,
+          y2,
+          densidade_tinta: Math.round(densidade * 1000) / 10,
+          tem_assinatura: densidade >= 0.04,
+        });
+      }
+    }
+
+    // 4. Cria versão limpa sem as linhas divisórias verticais da grade
+    const dataLimpa = Buffer.from(data);
+    const yInicioTabela = yLinhas.length > 0 ? yLinhas[0] : 0;
+    const yFimTabela = yLinhas.length > 0 ? yLinhas[yLinhas.length - 1] : height;
+
+    for (let y = yInicioTabela; y <= yFimTabela; y++) {
+      for (const vx of xLinhas) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const px = vx + dx;
+          if (px >= 0 && px < width) {
+            dataLimpa[y * width + px] = 255;
+          }
+        }
+      }
+    }
+
+    const bufferSemLinhas = await sharp(dataLimpa, { raw: info }).png().toBuffer();
+
+    return {
+      gradeDetectada: true,
+      colunas,
+      divisoriasVerticais: xLinhas,
+      divisoriasHorizontais: yLinhas,
+      totalLinhasDetectadas: Math.max(0, yLinhas.length - 1),
+      assinaturasPorLinha,
+      bufferSemLinhas,
+    };
+  } catch (err) {
+    console.warn('Detecção de grade por Sobel falhou:', err.message);
+    return {
+      gradeDetectada: false,
+      colunas: null,
+      divisoriasVerticais: [],
+      divisoriasHorizontais: [],
+      assinaturasPorLinha: [],
+      bufferSemLinhas: imagemBuffer,
+    };
+  }
+}
+
+/**
+ * Decompõe a folha nas suas partes estruturais e em células individuais por linha
+ * - Separa as partes principais da folha: cabecalho, corpo da tabela e as 4 colunas individuais.
+ * - Decompõe a tabela linha por linha, delimitando as caixas de cada célula (Ordem, Nome, SIAPE, Assinatura).
+ * - Analisa a célula de assinatura com base na densidade de traço de caneta.
+ */
+export async function decomporTabelaEmPartes(imagemBuffer, grade) {
+  if (!grade || !grade.gradeDetectada) {
+    return {
+      tabelaDetectada: false,
+      partes: null,
+      celulasPorLinha: [],
+      totalLinhas: 0,
+      totalCelulas: 0,
+    };
+  }
+
+  const { colunas, divisoriasHorizontais, assinaturasPorLinha } = grade;
+  const { width, height } = await sharp(imagemBuffer).metadata();
+
+  const yMin = divisoriasHorizontais[0] || Math.floor(height * 0.2);
+  const yMax = divisoriasHorizontais[divisoriasHorizontais.length - 1] || height;
+
+  const partes = {
+    cabecalho: { left: 0, top: 0, width, height: yMin },
+    tabela: { left: colunas.borda_esquerda, top: yMin, width: colunas.borda_direita - colunas.borda_esquerda, height: yMax - yMin },
+    coluna_ordem: { left: colunas.ordem.x1, top: yMin, width: colunas.ordem.x2 - colunas.ordem.x1, height: yMax - yMin },
+    coluna_nome: { left: colunas.nome.x1, top: yMin, width: colunas.nome.x2 - colunas.nome.x1, height: yMax - yMin },
+    coluna_siape: { left: colunas.siape.x1, top: yMin, width: colunas.siape.x2 - colunas.siape.x1, height: yMax - yMin },
+    coluna_assinatura: { left: colunas.assinatura.x1, top: yMin, width: colunas.assinatura.x2 - colunas.assinatura.x1, height: yMax - yMin },
+  };
+
+  const celulasPorLinha = [];
+  for (let i = 0; i < divisoriasHorizontais.length - 1; i++) {
+    const y1 = divisoriasHorizontais[i];
+    const y2 = divisoriasHorizontais[i + 1];
+    const h = y2 - y1;
+    if (h < 5) continue;
+
+    const assInfo = (assinaturasPorLinha && assinaturasPorLinha[i]) || { densidade_tinta: 0, tem_assinatura: false };
+
+    celulasPorLinha.push({
+      linha: i + 1,
+      y1,
+      y2,
+      altura: h,
+      celulas: {
+        ordem: { left: colunas.ordem.x1, top: y1, width: colunas.ordem.x2 - colunas.ordem.x1, height: h },
+        nome: { left: colunas.nome.x1, top: y1, width: colunas.nome.x2 - colunas.nome.x1, height: h },
+        siape: { left: colunas.siape.x1, top: y1, width: colunas.siape.x2 - colunas.siape.x1, height: h },
+        assinatura: {
+          left: colunas.assinatura.x1,
+          top: y1,
+          width: colunas.assinatura.x2 - colunas.assinatura.x1,
+          height: h,
+          densidade_tinta: assInfo.densidade_tinta,
+          tem_assinatura: assInfo.tem_assinatura,
+        },
+      },
+    });
+  }
+
+  return {
+    tabelaDetectada: true,
+    partes,
+    totalLinhas: celulasPorLinha.length,
+    totalCelulas: celulasPorLinha.length * 4,
+    celulasPorLinha,
+  };
+}
+
+/**
  * Função principal: Executa o Tesseract.js e o pipeline de extração completo
  */
 export async function processarImagemFrequencia(imagemInput, colegiadoId = null) {
   let worker = null;
-  let textoExtraido = '';
+  const textosPorPassada = [];
+
+  const imagem = await prepararImagem(imagemInput);
+  const analiseGrade = await detectarGradeSobel(imagem);
+  const decomposicaoTabela = await decomporTabelaEmPartes(imagem, analiseGrade);
+
+  // Se a grade foi detectada por Sobel, utiliza a imagem com linhas atenuadas para eliminar ruído '|'
+  const imagemOcr = analiseGrade.gradeDetectada ? analiseGrade.bufferSemLinhas : imagem;
 
   try {
-    // Inicializa o worker do Tesseract
     worker = await createWorker('por');
-    const ret = await worker.recognize(imagemInput);
-    textoExtraido = ret.data.text;
+    for (const passada of PASSADAS_OCR) {
+      await worker.setParameters({
+        tessedit_pageseg_mode: passada.psm,
+        preserve_interword_spaces: '1',
+      });
+      const ret = await worker.recognize(imagemOcr);
+      textosPorPassada.push(ret.data.text || '');
+    }
   } catch (err) {
-    console.warn('Falha no motor Tesseract, tentando com idioma eng ou fallback:', err.message);
-    if (!worker) {
-      worker = await createWorker('eng');
-      const ret = await worker.recognize(imagemInput);
-      textoExtraido = ret.data.text;
+    console.error('Falha no motor de OCR:', err.message);
+    if (textosPorPassada.length === 0) {
+      throw new Error(`Não foi possível ler a imagem: ${err.message}`);
     }
   } finally {
     if (worker) {
-      await worker.terminate();
+      try {
+        await worker.terminate();
+      } catch (_) {}
     }
   }
 
-  const linhas = normalizarTexto(textoExtraido);
-  const cabecalho = extrairCabecalho(textoExtraido);
-  const itensLinhas = extrairLinhasDocentes(linhas);
-  const presencasReconciliadas = await reconciliarComBanco(itensLinhas, colegiadoId);
+  // Cabeçalho: usa a primeira passada que extrair cada campo
+  const cabecalhos = textosPorPassada.map((t) => extrairCabecalho(t));
+  const cabecalho = { ...cabecalhos[0] };
+  for (const c of cabecalhos.slice(1)) {
+    for (const [campo, valor] of Object.entries(c)) {
+      if (cabecalho[campo] === null || cabecalho[campo] === undefined) cabecalho[campo] = valor;
+    }
+  }
 
+  const resultadosPorPassada = [];
+  for (const texto of textosPorPassada) {
+    const itens = extrairLinhasDocentes(normalizarTexto(texto));
+    resultadosPorPassada.push(await reconciliarComBanco(itens, colegiadoId));
+  }
+
+  const presencasReconciliadas = mesclarPassadas(resultadosPorPassada);
   const reconhecidos = presencasReconciliadas.filter((p) => p.cadastrado_no_sistema);
   const naoEncontrados = presencasReconciliadas.filter((p) => !p.cadastrado_no_sistema);
 
@@ -258,7 +788,18 @@ export async function processarImagemFrequencia(imagemInput, colegiadoId = null)
     total_detectados: presencasReconciliadas.length,
     total_reconhecidos: reconhecidos.length,
     total_nao_encontrados: naoEncontrados.length,
-    texto_bruto_ocr: textoExtraido,
+    grade_tabela: {
+      detectada: analiseGrade.gradeDetectada,
+      colunas: analiseGrade.colunas,
+      total_linhas: analiseGrade.totalLinhasDetectadas,
+    },
+    decomposicao_tabela: {
+      detectada: decomposicaoTabela.tabelaDetectada,
+      total_celulas: decomposicaoTabela.totalCelulas,
+      partes: decomposicaoTabela.partes,
+      celulas_por_linha: decomposicaoTabela.celulasPorLinha,
+    },
+    texto_bruto_ocr: textosPorPassada.join('\n\n'),
   };
 }
 
@@ -266,6 +807,11 @@ export default {
   normalizarTexto,
   extrairCabecalho,
   extrairLinhasDocentes,
+  repararSiapeOcr,
   reconciliarComBanco,
+  prepararImagem,
+  detectarGradeSobel,
+  decomporTabelaEmPartes,
+  mesclarPassadas,
   processarImagemFrequencia,
 };

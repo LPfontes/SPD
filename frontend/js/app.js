@@ -4,7 +4,10 @@
  * Diretrizes: Minimalista, Sem Ícones, Sólido (Sem Glassmorphism), Dark/White Mode
  */
 
-const API_BASE = '/api';
+// Configuração da URL da API: aponta para a porta 3000 quando em ambiente local desacoplado (ex: porta 5000)
+const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && window.location.port !== '3000'
+  ? 'http://localhost:3000/api'
+  : '/api';
 
 // Estado global da aplicação na sessão
 const state = {
@@ -46,58 +49,60 @@ function applyTheme(theme) {
 }
 
 // ============================================================================
-// 2. NAVEGAÇÃO ENTRE AS SEÇÕES (BOTÕES EM DESTAQUE)
+// 2. NAVEGAÇÃO ENTRE AS TABS (CABEÇALHO DE TABS)
 // ============================================================================
 function initNavigation() {
-  const btnFrequencia = document.getElementById('btnNavFrequencia');
-  const btnPresencas = document.getElementById('btnNavPresencas');
-  const btnRelatorios = document.getElementById('btnNavRelatorios');
-
-  const secFrequencia = document.getElementById('sectionFrequencia');
-  const secPresencas = document.getElementById('sectionPresencas');
-  const secRelatorios = document.getElementById('sectionRelatorios');
-
-  const fecharBtns = document.querySelectorAll('.btn-fechar-secao');
-
-  function openSection(targetSection) {
-    [secFrequencia, secPresencas, secRelatorios].forEach((sec) => {
-      if (sec) sec.style.display = 'none';
-    });
-
-    if (targetSection) {
-      targetSection.style.display = 'block';
-      targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const tabs = [
+    {
+      btnId: 'btnNavFrequencia',
+      secId: 'sectionFrequencia',
+      onActivate: null
+    },
+    {
+      btnId: 'btnNavPresencas',
+      secId: 'sectionPresencas',
+      onActivate: carregarHistoricoReunioes
+    },
+    {
+      btnId: 'btnNavRelatorios',
+      secId: 'sectionRelatorios',
+      onActivate: carregarRelatorios
     }
-  }
+  ];
 
-  if (btnFrequencia) {
-    btnFrequencia.addEventListener('click', () => {
-      openSection(secFrequencia);
+  function activateTab(tabBtnId) {
+    tabs.forEach(({ btnId, secId, onActivate }) => {
+      const btn = document.getElementById(btnId);
+      const sec = document.getElementById(secId);
+      const isActive = (btnId === tabBtnId);
+
+      if (btn) {
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      }
+
+      if (sec) {
+        sec.classList.toggle('active', isActive);
+        sec.style.display = isActive ? 'block' : 'none';
+      }
+
+      if (isActive && typeof onActivate === 'function') {
+        onActivate();
+      }
     });
   }
 
-  if (btnPresencas) {
-    btnPresencas.addEventListener('click', () => {
-      openSection(secPresencas);
-      carregarHistoricoReunioes();
-    });
-  }
-
-  if (btnRelatorios) {
-    btnRelatorios.addEventListener('click', () => {
-      openSection(secRelatorios);
-      carregarRelatorios();
-    });
-  }
-
-  fecharBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      [secFrequencia, secPresencas, secRelatorios].forEach((sec) => {
-        if (sec) sec.style.display = 'none';
+  tabs.forEach(({ btnId }) => {
+    const btn = document.getElementById(btnId);
+    if (btn) {
+      btn.addEventListener('click', () => {
+        activateTab(btnId);
       });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+    }
   });
+
+  // Ativa a primeira aba (Cadastrar Frequência) por padrão ao iniciar
+  activateTab('btnNavFrequencia');
 }
 
 // ============================================================================

@@ -26,49 +26,6 @@
        CONTEÚDO PRINCIPAL (PÁGINA DE ABERTURA)
        ====================================================================== -->
   <main class="main-content">
-
-    <!-- Painel de Abertura / Hero -->
-    <section class="hero-panel">
-      <div class="hero-header">
-        <h2 class="hero-title">Painel de Controle e Assiduidade</h2>
-        <p class="hero-desc">
-          Gerenciamento oficial de docentes, atas de chamadas e cálculo preventivo de mandatos colegiados. Selecione uma ação prioritária abaixo:
-        </p>
-      </div>
-
-      <!-- BOTÕES DE AÇÃO EM DESTAQUE -->
-      <div class="hero-actions-grid">
-        
-        <!-- 1. CADASTRAR FREQUÊNCIA (Destaque Principal) -->
-        <button id="btnNavFrequencia" class="action-card-btn" type="button">
-          <div>
-            <span class="action-tag">Ação Principal</span>
-            <h3 class="action-title">Cadastrar Frequência</h3>
-          </div>
-          <span class="action-footer-text">Iniciar Lançamento &rarr;</span>
-        </button>
-
-        <!-- 2. PRESENÇAS -->
-        <button id="btnNavPresencas" class="action-card-btn" type="button">
-          <div>
-            <span class="action-tag">Atas e Reuniões</span>
-            <h3 class="action-title">Presenças</h3>
-          </div>
-          <span class="action-footer-text">Ver Histórico de Atas &rarr;</span>
-        </button>
-
-        <!-- 3. RELATÓRIOS -->
-        <button id="btnNavRelatorios" class="action-card-btn" type="button">
-          <div>
-            <span class="action-tag">Métricas e Riscos</span>
-            <h3 class="action-title">Relatórios</h3>
-          </div>
-          <span class="action-footer-text">Abrir Painel Analítico &rarr;</span>
-        </button>
-
-      </div>
-    </section>
-
     <!-- Resumo Rápido de Métricas Institucionais -->
     <section class="stats-grid">
       <div class="stat-box">
@@ -90,20 +47,45 @@
       </div>
     </section>
 
-    <!-- ====================================================================
-         SEÇÃO 1: CADASTRAR FREQUÊNCIA (MANUAL E OCR)
-         ==================================================================== -->
-    <section id="sectionFrequencia" class="view-section">
-      <div class="section-title-bar">
-        <h3 class="section-heading">Cadastrar Frequência de Reunião</h3>
-        <button class="btn-secondary btn-fechar-secao" type="button">Fechar Seção</button>
-      </div>
+    <!-- CABEÇALHO DE TABS (HERO ACTIONS GRID) -->
+    <nav class="hero-actions-grid tabs-header" role="tablist" aria-label="Navegação em Abas">
+      <!-- 1. CADASTRAR FREQUÊNCIA -->
+      <button id="btnNavFrequencia" class="action-card-btn active" role="tab" aria-selected="true" aria-controls="sectionFrequencia" type="button">
+        <div>
+          <h3 class="action-title">Cadastrar Frequência</h3>
+        </div>
+        
+      </button>
+
+      <!-- 2. PRESENÇAS -->
+      <button id="btnNavPresencas" class="action-card-btn" role="tab" aria-selected="false" aria-controls="sectionPresencas" type="button">
+        <div>
+          <h3 class="action-title">Presenças</h3>
+        </div>
+      </button>
+
+      <!-- 3. RELATÓRIOS -->
+      <button id="btnNavRelatorios" class="action-card-btn" role="tab" aria-selected="false" aria-controls="sectionRelatorios" type="button">
+        <div>
+          <h3 class="action-title">Relatórios</h3>
+        </div>
+      </button>
+    </nav>
+
+    <!-- ÁREA DE CONTEÚDO DAS TABS (ASSUMEM A TELA PRINCIPAL) -->
+    <div class="tabs-container">
+      <!-- ====================================================================
+           SEÇÃO 1: CADASTRAR FREQUÊNCIA (MANUAL E OCR)
+           ==================================================================== -->
+      <section id="sectionFrequencia" class="view-section active" role="tabpanel" aria-labelledby="btnNavFrequencia">
+        <div class="section-title-bar">
+          <h3 class="section-heading">Cadastrar Frequência de Reunião</h3>
+        </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
         
         <!-- Opção A: Leitura Automática via OCR Local -->
         <div style="border: 1px solid var(--border-color); padding: 1.5rem; border-radius: var(--radius-md); background-color: var(--bg-surface-alt);">
-          <span class="badge-text badge-risco" style="margin-bottom: 0.75rem;">Recomendado</span>
           <h4 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary-blue);">Importar Folha via OCR</h4>
           <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
             Envie a foto ou digitalização da folha de presença (ex: modelo UFPB). O sistema reconhecerá o cabeçalho e presenças automaticamente.
@@ -124,7 +106,6 @@
 
         <!-- Opção B: Lançamento Manual -->
         <div style="border: 1px solid var(--border-color); padding: 1.5rem; border-radius: var(--radius-md); background-color: var(--bg-surface);">
-          <span class="badge-text badge-presente" style="margin-bottom: 0.75rem;">Chamada Direta</span>
           <h4 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary-blue);">Nova Reunião e Chamada Manual</h4>
           <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
             Cadastre a data, número e pauta de uma reunião para realizar a chamada nominal manualmente na tela.
@@ -173,10 +154,9 @@
     <!-- ====================================================================
          SEÇÃO 2: HISTÓRICO DE PRESENÇAS E REUNIÕES
          ==================================================================== -->
-    <section id="sectionPresencas" class="view-section">
+    <section id="sectionPresencas" class="view-section" role="tabpanel" aria-labelledby="btnNavPresencas">
       <div class="section-title-bar">
         <h3 class="section-heading">Histórico de Reuniões e Presenças</h3>
-        <button class="btn-secondary btn-fechar-secao" type="button">Fechar Seção</button>
       </div>
 
       <div class="table-responsive">
@@ -203,10 +183,9 @@
     <!-- ====================================================================
          SEÇÃO 3: RELATÓRIOS E ALERTAS DE RISCO (US4, US5, US6)
          ==================================================================== -->
-    <section id="sectionRelatorios" class="view-section">
+    <section id="sectionRelatorios" class="view-section" role="tabpanel" aria-labelledby="btnNavRelatorios">
       <div class="section-title-bar">
         <h3 class="section-heading">Relatórios Analíticos e Indicadores de Assiduidade</h3>
-        <button class="btn-secondary btn-fechar-secao" type="button">Fechar Seção</button>
       </div>
 
       <!-- Filtro por Período -->
@@ -248,12 +227,13 @@
         </table>
       </div>
     </section>
+    </div> <!-- .tabs-container -->
 
   </main>
 
   <!-- Rodapé Minimalista -->
   <footer class="app-footer">
-    <p>SPD &bull; Sistema de Gestão e Assiduidade de Colegiado &bull; Padrão Oficial Universidade Federal da Paraíba</p>
+    <p>SPD &bull; Sistema de Presença Docente &bull; UFPB</p>
   </footer>
 
   <script src="js/app.js"></script>

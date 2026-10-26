@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import pool, { initDatabase, closeDatabase } from '../src/db/index.js';
-import { processarImagemFrequencia } from '../src/services/ocrService.js';
+import { processarImagemFrequencia, detectarGradeSobel } from '../src/services/ocrService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -94,5 +94,32 @@ describe('Teste de OCR com Imagem Real da UFPB (test/img/teste1.png)', () => {
     expect(resultado.total_detectados).toBeGreaterThan(0);
     expect(resultado.texto_bruto_ocr).toContain('UNIVERSIDADE FEDERAL DA PARAÍBA');
     expect(resultado.texto_bruto_ocr).toContain('31º Reunião Ordinária');
+
+    // Valida que a detecção de grade por Sobel operou com sucesso
+    expect(resultado.grade_tabela).toBeDefined();
+    expect(resultado.grade_tabela.detectada).toBe(true);
+    expect(resultado.grade_tabela.colunas).toBeDefined();
+    expect(resultado.grade_tabela.colunas.ordem.x1).toBeLessThan(resultado.grade_tabela.colunas.nome.x1);
+    expect(resultado.grade_tabela.colunas.nome.x1).toBeLessThan(resultado.grade_tabela.colunas.siape.x1);
+    expect(resultado.grade_tabela.colunas.siape.x1).toBeLessThan(resultado.grade_tabela.colunas.assinatura.x1);
+    expect(resultado.grade_tabela.total_linhas).toBeGreaterThan(20);
   }, 30000); // Timeout estendido para OCR
+
+  it('deve identificar as colunas e densidades de assinatura usando detectarGradeSobel diretamente', async () => {
+    const imageBuffer = fs.readFileSync(imagePath);
+    const analise = await detectarGradeSobel(imageBuffer);
+
+    expect(analise.gradeDetectada).toBe(true);
+    expect(analise.colunas).toBeDefined();
+    expect(analise.divisoriasVerticais.length).toBeGreaterThanOrEqual(4);
+    expect(analise.divisoriasHorizontais.length).toBeGreaterThan(20);
+    expect(analise.assinaturasPorLinha.length).toBeGreaterThan(20);
+    expect(analise.bufferSemLinhas).toBeInstanceOf(Buffer);
+
+    // Valida que ao menos uma assinatura foi detectada e que há linhas sem assinatura (faltas)
+    const comAssinatura = analise.assinaturasPorLinha.filter((l) => l.tem_assinatura);
+    const semAssinatura = analise.assinaturasPorLinha.filter((l) => !l.tem_assinatura);
+    expect(comAssinatura.length).toBeGreaterThan(0);
+    expect(semAssinatura.length).toBeGreaterThan(0);
+  });
 });

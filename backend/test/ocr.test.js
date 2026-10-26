@@ -5,8 +5,10 @@ import pool, { initDatabase, closeDatabase } from '../src/db/index.js';
 import {
   extrairCabecalho,
   extrairLinhasDocentes,
+  repararSiapeOcr,
   reconciliarComBanco,
   normalizarTexto,
+  decomporTabelaEmPartes,
 } from '../src/services/ocrService.js';
 
 describe('Serviço de OCR e Processamento de Frequência (src/services/ocrService.js)', () => {
@@ -313,6 +315,71 @@ TÉCNICO EM CUIDADOS DE IDOSOS Liana Oliveira Biam - 1761550
       const response = await request(app).post('/api/reunioes/ocr-frequencia');
       expect(response.status).toBe(400);
       expect(response.body).toHaveProperty('error');
+    });
+  });
+
+  describe('repararSiapeOcr e Decomposição de Células', () => {
+    it('deve corrigir substituições clássicas de caracteres de OCR em SIAPEs', () => {
+      expect(repararSiapeOcr('TO7226')).toBe('707226'); // T->7, O->0
+      expect(repararSiapeOcr('S0269')).toBe('50269');   // S->5
+      expect(repararSiapeOcr('l048500')).toBe('1048500'); // l->1
+      expect(repararSiapeOcr('2526O718')).toBe('25260718'); // O->0
+      expect(repararSiapeOcr('17467l32')).toBe('17467132'); // l->1
+      expect(repararSiapeOcr('17467132')).toBe('17467132'); // já limpo
+      expect(repararSiapeOcr('abc')).toBeNull(); // inválido
+    });
+
+    it('extrairLinhasDocentes deve extrair e reparar SIAPE de linhas como Mariza de Oliveira Pinheiro TO7226', () => {
+      const linhas = [
+        '20 Mariza de Oliveira Pinheiro TO7226',
+        '19 Maria Aparecida Tavares Fialho Bezerra S0269',
+      ];
+      const resultado = extrairLinhasDocentes(linhas);
+
+      expect(resultado).toHaveLength(2);
+      expect(resultado[0].nome_lido).toBe('Mariza de Oliveira Pinheiro');
+      expect(resultado[0].siape_lido).toBe('707226');
+      expect(resultado[1].nome_lido).toBe('Maria Aparecida Tavares Fialho Bezerra');
+      expect(resultado[1].siape_lido).toBe('50269');
+    });
+
+    it('decomporTabelaEmPartes deve decompor a tabela em partes e células por linha', async () => {
+      const gradeMock = {
+        gradeDetectada: true,
+        colunas: {
+          borda_esquerda: 50,
+          ordem: { x1: 50, x2: 100 },
+          nome: { x1: 100, x2: 400 },
+          siape: { x1: 400, x2: 470 },
+          assinatura: { x1: 470, x2: 580 },
+          borda_direita: 580,
+        },
+        divisoriasHorizontais: [150, 180, 210, 240],
+        assinaturasPorLinha: [
+          { densidade_tinta: 15.0, tem_assinatura: true },
+          { densidade_tinta: 0.0, tem_assinatura: false },
+          { densidade_tinta: 12.0, tem_assinatura: true },
+        ],
+      };
+
+      // Cria um buffer de imagem sintética para teste
+      const sharp = (await import('sharp')).default;
+      const imgBuffer = await sharp({
+        create: { width: 640, height: 400, channels: 3, background: { r: 255, g: 255, b: 255 } },
+      }).png().toBuffer();
+
+      const decomp = await decomporTabelaEmPartes(imgBuffer, gradeMock);
+
+      expect(decomp.tabelaDetectada).toBe(true);
+      expect(decomp.totalLinhas).toBe(3);
+      expect(decomp.totalCelulas).toBe(12); // 3 linhas * 4 colunas
+      expect(decomp.partes).toBeDefined();
+      expect(decomp.partes.coluna_siape.left).toBe(400);
+      expect(decomp.celulasPorLinha[0].celulas.ordem).toBeDefined();
+      expect(decomp.celulasPorLinha[0].celulas.nome).toBeDefined();
+      expect(decomp.celulasPorLinha[0].celulas.siape).toBeDefined();
+      expect(decomp.celulasPorLinha[0].celulas.assinatura.tem_assinatura).toBe(true);
+      expect(decomp.celulasPorLinha[1].celulas.assinatura.tem_assinatura).toBe(false);
     });
   });
 });

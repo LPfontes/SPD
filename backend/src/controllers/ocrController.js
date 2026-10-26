@@ -8,15 +8,24 @@ const upload = multer({
     fileSize: 15 * 1024 * 1024, // Limite de 15MB por imagem
   },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/') || file.mimetype === 'application/pdf') {
+    if (file.mimetype.startsWith('image/')) {
       cb(null, true);
+    } else if (file.mimetype === 'application/pdf') {
+      cb(new Error('PDFs diretos não são suportados nativamente pelo OCR. Por favor, envie uma imagem da página (PNG ou JPG).'));
     } else {
-      cb(new Error('Formato de arquivo inválido. Envie uma imagem (JPG, PNG) ou PDF.'));
+      cb(new Error('Formato de arquivo inválido. Envie uma imagem (JPG, PNG ou WEBP).'));
     }
   },
 });
 
-export const uploadMiddleware = upload.single('imagem');
+export const uploadMiddleware = (req, res, next) => {
+  upload.single('imagem')(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ error: err.message });
+    }
+    next();
+  });
+};
 
 export const ocrController = {
   /**
@@ -26,6 +35,12 @@ export const ocrController = {
   async processarFrequencia(req, res) {
     if (!req.file) {
       return res.status(400).json({ error: 'Nenhum arquivo enviado. Envie o campo "imagem".' });
+    }
+
+    if (req.file.buffer.slice(0, 4).toString() === '%PDF') {
+      return res.status(400).json({
+        error: 'Arquivos PDF não podem ser lidos diretamente como imagem. Por favor converta ou envie em formato PNG/JPG.',
+      });
     }
 
     const { colegiado_id } = req.body;
