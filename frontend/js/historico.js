@@ -42,11 +42,11 @@ export async function carregarHistoricoReunioes() {
         <td>
           <div class="table-actions-cell">
             <button type="button" class="btn-table-action btn-table-presencas btn-acao-presencas" data-reuniao-id="${r.id}" title="Alterar lista de presença da reunião">
-              Presenças
+              Editar
             </button>
             ${(r.folha_frequencia_url || r.imagem_ata_url) ? `
-              <a href="${formatarUrlUpload(r.folha_frequencia_url || r.imagem_ata_url)}" target="_blank" rel="noopener noreferrer" class="btn-table-action btn-table-edit" title="Ver Folha de Presença escaneada">
-                Folha
+              <a href="${formatarUrlUpload(r.folha_frequencia_url || r.imagem_ata_url)}" target="_blank" rel="noopener noreferrer" class="btn-table-action btn-table-imagem" title="Ver Folha de Presença escaneada">
+                Imagem
               </a>
             ` : ''}
             ${r.ata_url ? `
@@ -54,8 +54,8 @@ export async function carregarHistoricoReunioes() {
                 Ata (.pdf)
               </a>
             ` : `
-              <button class="btn-secondary btn-mini-action" onclick="alert('Ata da Reunião #${r.numero}:\\n\\nPauta/Deliberações:\\n${escapeHtml(r.pauta || 'Ata ainda não lavrada.').replace(/'/g, "\\'")}');" title="Ver Ata da Reunião">
-                Ver Ata
+              <button type="button" class="btn-table-action btn-table-doc" onclick="alert('Ata da Reunião #${r.numero}:\\n\\nPauta/Deliberações:\\n${escapeHtml(r.pauta || 'Ata ainda não lavrada.').replace(/'/g, "\\'")}');" title="Ver Ata da Reunião">
+                Ata
               </button>
             `}
           </div>

@@ -20,6 +20,7 @@ export const indicesController = {
           COALESCE(c.nome, 'Sem Colegiado') AS colegiado_nome,
           i.total_reunioes_convocadas,
           i.total_reunioes_convocadas AS total_reunioes,
+          i.total_reunioes_convocadas AS total_convocacoes,
           i.total_presencas,
           i.total_faltas,
           i.total_justificadas,
@@ -29,9 +30,12 @@ export const indicesController = {
           i.atingiu_tres_faltas_historico AS historico_infracao,
           i.taxa_assiduidade_geral,
           i.taxa_assiduidade_geral AS percentual_presenca,
+          i.taxa_assiduidade_geral AS taxa_presenca,
           i.ultima_atualizacao,
           (i.faltas_consecutivas_atuais >= 2) AS em_situacao_risco,
-          (i.faltas_consecutivas_atuais >= 2) AS em_risco
+          (i.faltas_consecutivas_atuais >= 2) AS em_risco,
+          (i.faltas_consecutivas_atuais >= 2 OR i.atingiu_tres_faltas_historico = true) AS "alerta-punicao",
+          (i.faltas_consecutivas_atuais >= 2 OR i.atingiu_tres_faltas_historico = true) AS alerta_punicao
         FROM indice_faltas_docente i
         JOIN docente d ON i.docente_id = d.id
         LEFT JOIN colegiado c ON d.colegiado_id = c.id
@@ -73,6 +77,7 @@ export const indicesController = {
           COALESCE(c.nome, 'Sem Colegiado') AS colegiado_nome,
           i.total_reunioes_convocadas,
           i.total_reunioes_convocadas AS total_reunioes,
+          i.total_reunioes_convocadas AS total_convocacoes,
           i.total_presencas,
           i.total_faltas,
           i.total_justificadas,
@@ -82,9 +87,12 @@ export const indicesController = {
           i.atingiu_tres_faltas_historico AS historico_infracao,
           i.taxa_assiduidade_geral,
           i.taxa_assiduidade_geral AS percentual_presenca,
+          i.taxa_assiduidade_geral AS taxa_presenca,
           i.ultima_atualizacao,
           TRUE AS em_situacao_risco,
           TRUE AS em_risco,
+          TRUE AS "alerta-punicao",
+          TRUE AS alerta_punicao,
           'Alerta de Risco: Docente com faltas consecutivas. Risco iminente de infração regimental na próxima reunião.' AS alerta
         FROM indice_faltas_docente i
         JOIN docente d ON i.docente_id = d.id

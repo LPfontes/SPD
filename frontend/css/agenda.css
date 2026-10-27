@@ -533,18 +533,5 @@
 }
 
 .btn-table-presencas {
-  background-color: transparent;
-  color: var(--brand-primary);
-  border: 1px solid var(--border-color);
-  font-weight: 600;
   cursor: pointer;
-  padding: 0.25rem 0.6rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.75rem;
-  transition: all 0.15s ease;
-}
-
-.btn-table-presencas:hover {
-  background-color: var(--brand-primary);
-  color: #fff;
 }

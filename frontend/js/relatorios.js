@@ -42,23 +42,35 @@ export async function carregarRelatorios(filtrarPeriodo = false) {
     }
 
     tbody.innerHTML = indices.map((i) => {
-      const taxa = i.taxa_presenca !== null && i.taxa_presenca !== undefined 
-        ? `${Number(i.taxa_presenca).toFixed(1)}%` 
-        : '0.0%';
+      const taxaVal = (i.taxa_presenca !== null && i.taxa_presenca !== undefined)
+        ? i.taxa_presenca
+        : (i.taxa_assiduidade_geral !== null && i.taxa_assiduidade_geral !== undefined ? i.taxa_assiduidade_geral : 0);
+      const taxa = `${Number(taxaVal).toFixed(1)}%`;
+
+      const isRisco = Boolean(
+        i['alerta-punicao'] ||
+        i.alerta_punicao ||
+        i.em_situacao_risco || 
+        i.em_risco || 
+        Number(i.faltas_consecutivas_atuais || i.faltas_consecutivas || 0) >= 2 ||
+        i.atingiu_tres_faltas_historico
+      );
 
       let badgeAlerta = '<span class="badge-text badge-presente">Regular</span>';
-      if (i.alerta_perda_mandato) {
-        badgeAlerta = '<span class="badge-text badge-risco">Risco de Perda de Mandato</span>';
-      } else if (Number(i.faltas_consecutivas) >= 2 || Number(i.total_faltas) >= 3) {
+      if (isRisco) {
+        badgeAlerta = '<span class="badge-text badge-risco badge-alerta-punicao">Alerta Punição</span>';
+      } else if (Number(i.total_faltas) >= 1) {
         badgeAlerta = '<span class="badge-text badge-justificada">Atenção</span>';
       }
 
+      const totalConvocacoes = i.total_convocacoes ?? i.total_reunioes_convocadas ?? i.total_reunioes ?? 0;
+
       return `
         <tr>
-          <td><strong>${escapeHtml(i.docente_nome)}</strong></td>
-          <td>${escapeHtml(i.docente_siape || '-')}</td>
+          <td><strong>${escapeHtml(i.docente_nome || i.nome)}</strong></td>
+          <td>${escapeHtml(i.docente_siape || i.siape || '-')}</td>
           <td>${escapeHtml(i.colegiado_nome || '-')}</td>
-          <td>${i.total_convocacoes || 0}</td>
+          <td>${totalConvocacoes}</td>
           <td><strong>${i.total_presencas || 0}</strong></td>
           <td>${i.total_faltas || 0}</td>
           <td class="${Number(i.faltas_consecutivas) >= 2 ? 'td-critica-risco' : 'td-consecutivas'}">${i.faltas_consecutivas || 0}</td>

@@ -29,7 +29,14 @@ export async function carregarEstatisticas() {
     if (resIndices.ok) {
       const indices = await resIndices.json();
       state.indicesList = indices;
-      const emRisco = indices.filter((i) => i.alerta_perda_mandato);
+      const emRisco = indices.filter((i) => 
+        Boolean(i['alerta-punicao']) ||
+        Boolean(i.alerta_punicao) ||
+        Boolean(i.em_situacao_risco) || 
+        Boolean(i.em_risco) || 
+        Number(i.faltas_consecutivas_atuais || i.faltas_consecutivas || 0) >= 2 || 
+        Boolean(i.atingiu_tres_faltas_historico)
+      );
       const el = document.getElementById('statDocentesRisco');
       if (el) el.textContent = emRisco.length;
     }

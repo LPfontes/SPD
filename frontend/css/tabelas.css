@@ -127,37 +127,86 @@
 }
 
 .btn-table-action {
-  padding: 0.35rem 0.65rem;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 0.65rem;
+  font-family: inherit;
   font-size: 0.775rem;
   font-weight: 600;
+  line-height: 26px;
+  text-decoration: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.25rem;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  white-space: nowrap;
+  vertical-align: middle;
+  margin: 0;
   transition: all 0.15s ease;
+  user-select: none;
 }
 
-.btn-table-edit {
+.btn-table-action:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+
+.btn-table-action.btn-table-presencas,
+.btn-table-action.btn-table-edit {
   background-color: transparent;
   border: 1px solid var(--primary-blue);
   color: var(--primary-blue);
-  margin-right: 0.4rem;
 }
 
-.btn-table-edit:hover {
+.btn-table-action.btn-table-presencas:hover,
+.btn-table-action.btn-table-edit:hover {
   background-color: var(--primary-blue);
   color: #ffffff;
 }
 
-[data-theme="dark"] .btn-table-edit {
+[data-theme="dark"] .btn-table-action.btn-table-presencas,
+[data-theme="dark"] .btn-table-action.btn-table-edit {
   border-color: #93c5fd;
   color: #93c5fd;
 }
 
-[data-theme="dark"] .btn-table-edit:hover {
+[data-theme="dark"] .btn-table-action.btn-table-presencas:hover,
+[data-theme="dark"] .btn-table-action.btn-table-edit:hover {
   background-color: #2563eb;
   color: #ffffff;
+}
+
+.btn-table-action.btn-table-imagem,
+.btn-table-action.btn-table-doc {
+  background-color: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+}
+
+.btn-table-action.btn-table-imagem:hover,
+.btn-table-action.btn-table-doc:hover {
+  background-color: var(--bg-surface-alt);
+  border-color: var(--primary-blue);
+  color: var(--primary-blue);
+}
+
+[data-theme="dark"] .btn-table-action.btn-table-imagem,
+[data-theme="dark"] .btn-table-action.btn-table-doc {
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .btn-table-action.btn-table-imagem:hover,
+[data-theme="dark"] .btn-table-action.btn-table-doc:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: #93c5fd;
+  color: #93c5fd;
 }
 
 .btn-table-delete {
@@ -179,30 +228,6 @@
 [data-theme="dark"] .btn-table-delete:hover {
   background-color: #ef4444;
   color: #ffffff;
-}
-
-.btn-table-doc {
-  background-color: transparent;
-  border: 1px solid var(--border-color);
-  color: var(--text-main);
-  text-decoration: none;
-}
-
-.btn-table-doc:hover {
-  background-color: var(--bg-surface-alt);
-  border-color: var(--primary-blue);
-  color: var(--primary-blue);
-}
-
-[data-theme="dark"] .btn-table-doc {
-  border-color: rgba(255, 255, 255, 0.2);
-  color: #e2e8f0;
-}
-
-[data-theme="dark"] .btn-table-doc:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-  border-color: #93c5fd;
-  color: #93c5fd;
 }
 
 .btn-mini-action {
