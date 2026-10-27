@@ -8,10 +8,10 @@ import pool from '../src/db/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const appJsPath = path.resolve(__dirname, '../../frontend/js/app.js');
+const modaisJsPath = path.resolve(__dirname, '../../frontend/js/modais.js');
 
 describe('Fase 4 - Modais de Reunião (Criar, Acessar/Detalhes e Editar) e Integração API', () => {
-  const appJsContent = fs.readFileSync(appJsPath, 'utf-8');
+  const appJsContent = fs.readFileSync(modaisJsPath, 'utf-8');
   let colegiadoTesteId;
 
   beforeAll(async () => {
