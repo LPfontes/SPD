@@ -15,7 +15,8 @@ router.get('/:id', reunioesController.getById);
 router.put('/:id', reunioesController.update);
 router.delete('/:id', reunioesController.remove);
 
-// Lançamento e finalização de presenças da reunião
+// Lançamento, alteração e finalização de presenças da reunião
 router.post('/:id/presencas', reunioesController.registrarPresencas);
+router.put('/:id/presencas', reunioesController.registrarPresencas);
 
 export default router;

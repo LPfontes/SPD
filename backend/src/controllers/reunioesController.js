@@ -271,13 +271,23 @@ export const reunioesController = {
         [reuniaoId, folhaFrequencia, ataUrl, ataConteudo]
       );
 
-      // Passo 2: Inserção em lote/upsert das presenças da reunião
+      // Passo 2: Inserção em lote/upsert e sincronização das presenças da reunião
       const docentesAfetados = new Set();
 
+      // Identifica docentes que já tinham presença registrada antes
+      const docentesAnterioresRes = await client.query(
+        'SELECT DISTINCT docente_id FROM presenca WHERE reuniao_id = $1',
+        [reuniaoId]
+      );
+      docentesAnterioresRes.rows.forEach((r) => docentesAfetados.add(r.docente_id));
+
+      const docentesNoPayload = [];
       for (const p of presencas) {
         if (!p.docente_id || !p.status) continue;
 
-        docentesAfetados.add(p.docente_id);
+        const docId = Number(p.docente_id);
+        docentesAfetados.add(docId);
+        docentesNoPayload.push(docId);
 
         await client.query(
           `INSERT INTO presenca (docente_id, reuniao_id, status, justificativa)
@@ -286,11 +296,19 @@ export const reunioesController = {
            DO UPDATE SET 
              status = EXCLUDED.status, 
              justificativa = EXCLUDED.justificativa`,
-          [p.docente_id, reuniaoId, p.status, p.justificativa || null]
+          [docId, reuniaoId, p.status, p.justificativa || null]
         );
       }
 
-      // Passo 3: Recálculo dos índices para cada docente participante
+      // Se foi enviada uma lista e houve exclusão de docentes que estavam antes, remove da reunião
+      if (docentesNoPayload.length > 0) {
+        await client.query(
+          `DELETE FROM presenca WHERE reuniao_id = $1 AND docente_id != ALL($2::int[])`,
+          [reuniaoId, docentesNoPayload]
+        );
+      }
+
+      // Passo 3: Recálculo dos índices para cada docente participante (atualizados ou removidos)
       for (const docenteId of docentesAfetados) {
         await recalcularIndiceDocente(client, docenteId);
       }
