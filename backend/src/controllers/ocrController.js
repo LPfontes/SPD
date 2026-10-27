@@ -89,12 +89,25 @@ export const ocrController = {
       // Processa a imagem usando o motor Tesseract.js local
       const resultado = await processarImagemFrequencia(req.file.buffer, colegiadoIdNum);
 
+      const presencasFormatadas = (resultado.presencas || []).map((p) => ({
+        ...p,
+        encontrado: p.encontrado !== undefined ? p.encontrado : !!p.cadastrado_no_sistema,
+        nome_lido_ocr: p.nome_lido_ocr || p.nome_lido,
+        siape_lido_ocr: p.siape_lido_ocr || p.siape_lido || p.siape,
+      }));
+
       return res.status(200).json({
         sucesso: true,
         folha_frequencia_url: imagemUrl,
         imagem_url: imagemUrl,
         cabecalho: resultado.cabecalho,
-        presencas: resultado.presencas,
+        numero_reuniao: resultado.cabecalho?.numero,
+        tipo_reuniao: resultado.cabecalho?.tipo,
+        data_reuniao: resultado.cabecalho?.data,
+        horario: resultado.cabecalho?.horario,
+        colegiado_detectado: resultado.cabecalho?.colegiado_detectado,
+        presencas: presencasFormatadas,
+        docentes: presencasFormatadas,
         reconhecidos: resultado.reconhecidos,
         nao_encontrados: resultado.nao_encontrados,
         total_detectados: resultado.total_detectados,

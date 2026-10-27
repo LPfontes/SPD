@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import fs from 'fs';
 import path from 'path';
@@ -24,6 +24,16 @@ describe('Fase 4 - Modais de Reunião (Criar, Acessar/Detalhes e Editar) e Integ
     colegiadoTesteId = colRes.rows[0].id;
   });
 
+  afterAll(async () => {
+    if (colegiadoTesteId) {
+      await pool.query('DELETE FROM presenca WHERE reuniao_id IN (SELECT id FROM reuniao WHERE colegiado_id = $1)', [colegiadoTesteId]);
+      await pool.query('DELETE FROM reuniao WHERE colegiado_id = $1', [colegiadoTesteId]);
+      await pool.query('DELETE FROM docente WHERE colegiado_id = $1', [colegiadoTesteId]);
+      await pool.query('DELETE FROM colegiado WHERE id = $1', [colegiadoTesteId]);
+    }
+    await pool.end();
+  });
+
   describe('Verificação de Código Frontend (app.js)', () => {
     it('deve conter as funções de controle e ciclo de vida dos modais', () => {
       expect(appJsContent).toContain('function abrirModal(modalId)');
@@ -46,6 +56,14 @@ describe('Fase 4 - Modais de Reunião (Criar, Acessar/Detalhes e Editar) e Integ
       expect(appJsContent).toContain('modalNovaReuniaoNumero');
       expect(appJsContent).toContain('modalNovaReuniaoData');
       expect(appJsContent).toContain('modalNovaReuniaoHorario');
+    });
+
+    it('deve alternar para a tab da agenda ao acionar btnNovaReuniaoManual e ao salvarNovaReuniao', () => {
+      // Verifica transição para a agenda no clique do botão manual
+      expect(appJsContent).toContain("btnNovaManual.addEventListener('click'");
+      expect(appJsContent).toContain("document.getElementById('btnNavAgenda')");
+      // Verifica transição para a agenda ao salvar
+      expect(appJsContent).toMatch(/salvarNovaReuniao[\s\S]*?document\.getElementById\('btnNavAgenda'\)/);
     });
 
     it('deve conter a lógica do Modal 2: Visualizar / Acessar Reunião', () => {

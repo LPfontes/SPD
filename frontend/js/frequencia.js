@@ -214,6 +214,19 @@ function renderizarConferenciaOcr(dados) {
 
   painel.classList.remove('hidden');
 
+  // Normalização do cabeçalho
+  const cab = dados.cabecalho || {};
+  const numeroVal = dados.numero_reuniao || cab.numero || '';
+  const tipoVal = dados.tipo_reuniao || cab.tipo || 'ORDINARIA';
+  let dataVal = dados.data_reuniao || cab.data || '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dataVal)) {
+    const [ano, mes, dia] = dataVal.split('-');
+    dataVal = `${dia}/${mes}/${ano}`;
+  }
+  const horarioVal = dados.horario || cab.horario || '';
+  const colegiadoDetectado = dados.colegiado_detectado || cab.colegiado_detectado || '';
+  const listaDocentes = dados.docentes || dados.presencas || [];
+
   // Preenche dados do cabeçalho da reunião
   const inputNumero = document.getElementById('ocrReuniaoNumero');
   const selectTipo = document.getElementById('ocrReuniaoTipo');
@@ -222,36 +235,46 @@ function renderizarConferenciaOcr(dados) {
   const badgeColegiado = document.getElementById('badgeStatusColegiado');
   const btnAddCol = document.getElementById('btnAdicionarColegiadoOcr');
 
-  if (inputNumero) inputNumero.value = dados.numero_reuniao || '';
-  if (selectTipo && dados.tipo_reuniao) selectTipo.value = dados.tipo_reuniao;
-  if (inputData && dados.data_reuniao) inputData.value = dados.data_reuniao;
-  if (inputHorario && dados.horario) inputHorario.value = dados.horario;
+  if (inputNumero) inputNumero.value = numeroVal;
+  if (selectTipo) selectTipo.value = tipoVal;
+  if (inputData) inputData.value = dataVal;
+  if (inputHorario) inputHorario.value = horarioVal;
 
-  // Colegiado: carrega opções no select
-  preencherSelectColegiadoOcr(dados.colegiado_id, dados.colegiado_detectado);
+  // Colegiado: tenta casar colegiado detectado com a lista existente
+  let colegiadoIdFinal = dados.colegiado_id;
+  if (!colegiadoIdFinal && colegiadoDetectado) {
+    const matchCol = state.colegiadosList.find((c) =>
+      c.nome.toLowerCase().includes(colegiadoDetectado.toLowerCase()) ||
+      colegiadoDetectado.toLowerCase().includes(c.nome.toLowerCase())
+    );
+    if (matchCol) colegiadoIdFinal = matchCol.id;
+  }
 
-  if (dados.colegiado_encontrado) {
+  preencherSelectColegiadoOcr(colegiadoIdFinal, colegiadoDetectado);
+
+  const colegiadoEncontrado = Boolean(colegiadoIdFinal);
+  if (colegiadoEncontrado) {
     if (badgeColegiado) badgeColegiado.classList.add('hidden');
     if (btnAddCol) btnAddCol.classList.add('hidden');
   } else {
     if (badgeColegiado) {
-      badgeColegiado.textContent = dados.colegiado_detectado ? `Não Cadastrado: "${dados.colegiado_detectado}"` : 'Não Cadastrado';
+      badgeColegiado.textContent = colegiadoDetectado ? `Não Cadastrado: "${colegiadoDetectado}"` : 'Não Cadastrado';
       badgeColegiado.classList.remove('hidden');
     }
     if (btnAddCol) {
       btnAddCol.classList.remove('hidden');
-      btnAddCol.onclick = () => adicionarNovoColegiadoOcr(dados.colegiado_detectado);
+      btnAddCol.onclick = () => adicionarNovoColegiadoOcr(colegiadoDetectado);
     }
   }
 
   // Prevenção de Falsos Positivos
-  const temNaoCadastrados = dados.docentes && dados.docentes.some((d) => !d.encontrado);
+  const temNaoCadastrados = listaDocentes.some((d) => d.encontrado === false || d.cadastrado_no_sistema === false);
   if (alertaNaoEncontrados) {
     alertaNaoEncontrados.classList.toggle('hidden', !temNaoCadastrados);
   }
 
   // Barra de ações em lote para docentes não cadastrados
-  const totalNaoCadastrados = dados.docentes ? dados.docentes.filter((d) => !d.encontrado).length : 0;
+  const totalNaoCadastrados = listaDocentes.filter((d) => d.encontrado === false || d.cadastrado_no_sistema === false).length;
   if (barraAcoesLote) {
     barraAcoesLote.classList.toggle('hidden', totalNaoCadastrados === 0);
     const contador = document.getElementById('badgeContadorNaoCadastrados');
@@ -270,7 +293,7 @@ function renderizarConferenciaOcr(dados) {
   }
 
   // Renderiza as linhas dos docentes
-  renderizarDocentesOcr(dados.docentes || []);
+  renderizarDocentesOcr(listaDocentes);
 }
 
 function preencherSelectColegiadoOcr(colegiadoIdSelecionado, colegiadoNomeSugerido) {
@@ -331,9 +354,12 @@ function renderizarDocentesOcr(docentes) {
   }
 
   tbody.innerHTML = docentes.map((doc, idx) => {
-    const nomeExibicao = doc.encontrado ? doc.docente_nome : doc.nome_lido_ocr;
-    const siapeExibicao = doc.encontrado ? (doc.docente_siape || '-') : (doc.siape_lido_ocr || '');
-    const isNovo = !doc.encontrado;
+    const isCadastrado = (doc.encontrado !== undefined) ? Boolean(doc.encontrado) : Boolean(doc.cadastrado_no_sistema);
+    const isNovo = !isCadastrado;
+    const nomeLido = doc.nome_lido_ocr || doc.nome_lido || doc.docente_nome || '';
+    const siapeLido = doc.siape_lido_ocr || doc.siape_lido || doc.siape || doc.docente_siape || '';
+    const nomeExibicao = isCadastrado ? (doc.docente_nome || nomeLido) : nomeLido;
+    const siapeExibicao = isCadastrado ? (doc.docente_siape || siapeLido || '-') : (siapeLido || '');
 
     return `
       <tr id="linhaDocenteOcr_${idx}" class="${isNovo ? 'tr-docente-novo' : ''}">
@@ -395,7 +421,9 @@ function marcarTodosDocentesOcr(marcar) {
 
 async function adicionarDocentesLoteOcr() {
   const dados = state.ocrResultado;
-  if (!dados || !dados.docentes) return;
+  if (!dados) return;
+  const listaDocentes = dados.docentes || dados.presencas || [];
+  if (listaDocentes.length === 0) return;
 
   const colegiadoId = document.getElementById('ocrReuniaoColegiado')?.value;
   if (!colegiadoId) {
@@ -405,16 +433,17 @@ async function adicionarDocentesLoteOcr() {
   }
 
   const pendentes = [];
-  dados.docentes.forEach((doc, idx) => {
-    if (!doc.encontrado) {
+  listaDocentes.forEach((doc, idx) => {
+    const isCadastrado = (doc.encontrado !== undefined) ? Boolean(doc.encontrado) : Boolean(doc.cadastrado_no_sistema);
+    if (!isCadastrado) {
       const chk = document.getElementById(`chkAdicionarDocente_${idx}`);
       if (chk && chk.checked) {
         const nomeInput = document.getElementById(`inputNomeDocente_${idx}`);
         const siapeInput = document.getElementById(`inputSiapeDocente_${idx}`);
         pendentes.push({
           idx,
-          nome: nomeInput ? nomeInput.value.trim() : doc.nome_lido_ocr,
-          siape: siapeInput ? siapeInput.value.trim() : doc.siape_lido_ocr,
+          nome: nomeInput ? nomeInput.value.trim() : (doc.nome_lido_ocr || doc.nome_lido || doc.docente_nome),
+          siape: siapeInput ? siapeInput.value.trim() : (doc.siape_lido_ocr || doc.siape_lido || doc.siape),
         });
       }
     }
@@ -489,15 +518,16 @@ async function confirmarAtaOcr() {
 
   // Prepara a lista de presenças lendo as linhas da tabela de conferência
   const dados = state.ocrResultado || {};
-  const docentes = dados.docentes || [];
+  const docentes = dados.docentes || dados.presencas || [];
   const presencas = [];
 
   for (let idx = 0; idx < docentes.length; idx++) {
     const doc = docentes[idx];
     const statusSelect = document.getElementById(`selectStatusDocente_${idx}`);
     const justInput = document.getElementById(`inputJustificativaDocente_${idx}`);
+    const isCadastrado = (doc.encontrado !== undefined) ? Boolean(doc.encontrado) : Boolean(doc.cadastrado_no_sistema);
 
-    if (doc.encontrado && doc.docente_id) {
+    if (isCadastrado && doc.docente_id) {
       presencas.push({
         docente_id: doc.docente_id,
         status: statusSelect ? statusSelect.value : 'PRESENTE',

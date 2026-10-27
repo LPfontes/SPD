@@ -72,7 +72,14 @@ export function initModaisReuniao() {
 
   const btnNovaManual = document.getElementById('btnNovaReuniaoManual');
   if (btnNovaManual) {
-    btnNovaManual.addEventListener('click', () => abrirModalNovaReuniao());
+    btnNovaManual.addEventListener('click', () => {
+      // Muda para a tab da agenda
+      const btnAgenda = document.getElementById('btnNavAgenda');
+      if (btnAgenda) {
+        btnAgenda.click();
+      }
+      abrirModalNovaReuniao();
+    });
   }
 
   // 6. Submissão do Formulário de Nova Reunião
@@ -210,7 +217,26 @@ export async function salvarNovaReuniao(e) {
     }
 
     fecharModal('modalNovaReuniao');
-    await carregarReunioesAgenda();
+
+    // Sincroniza mês e ano da agenda com a reunião criada se data válida
+    if (data) {
+      const [anoStr, mesStr] = data.split('-');
+      const anoNum = Number(anoStr);
+      const mesNum = Number(mesStr);
+      if (!isNaN(anoNum) && !isNaN(mesNum)) {
+        state.agendaAno = anoNum;
+        state.agendaMes = mesNum - 1;
+      }
+    }
+
+    // Muda para a tab da agenda
+    const btnAgenda = document.getElementById('btnNavAgenda');
+    if (btnAgenda) {
+      btnAgenda.click();
+    } else {
+      await carregarReunioesAgenda();
+    }
+
     carregarEstatisticas();
     if (typeof carregarHistoricoReunioes === 'function') {
       carregarHistoricoReunioes();
