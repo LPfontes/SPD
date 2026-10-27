@@ -635,7 +635,7 @@
         <div class="modal-footer-right">
           <button type="button" class="btn-secondary" id="btnFecharModalDetalhesRodape">Fechar</button>
           <button type="button" class="btn-secondary" id="btnEditarReuniaoDetalhes">Editar</button>
-          <button type="button" class="btn-primary" id="btnLancarPresencasDetalhes">Lançar Presenças</button>
+          <button type="button" class="btn-primary" id="btnLancarPresencasDetalhes">Lançar / Alterar Presenças</button>
         </div>
       </div>
     </div>
@@ -707,6 +707,92 @@
           <button type="submit" class="btn-primary" id="btnSalvarEdicaoReuniao">Salvar Alterações</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal 4: Alterar Lista de Presença da Reunião -->
+  <div id="modalPresencasReuniao" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tituloModalPresencas">
+    <div class="modal-dialog modal-dialog-large">
+      <div class="modal-header">
+        <div class="modal-title-with-badge">
+          <h4 id="tituloModalPresencas" class="modal-title">Lista de Presença</h4>
+          <span id="badgeModalPresencasReuniaoInfo" class="badge-text badge-tag-status">Reunião #--</span>
+        </div>
+        <button type="button" class="btn-close-modal" id="btnFecharModalPresencas" aria-label="Fechar">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Subtítulo Informativo com Data e Colegiado -->
+        <div class="presencas-meta-banner">
+          <div class="presencas-meta-item">
+            <span class="presencas-meta-label">Colegiado:</span>
+            <strong id="modalPresencasColegiadoNome">-</strong>
+          </div>
+          <div class="presencas-meta-item">
+            <span class="presencas-meta-label">Data e Horário:</span>
+            <strong id="modalPresencasDataHora">-</strong>
+          </div>
+          <div class="presencas-meta-item">
+            <span class="presencas-meta-label">Status Atual:</span>
+            <span id="modalPresencasStatusAtual" class="badge-text badge-presente">CONCLUIDA</span>
+          </div>
+        </div>
+
+        <!-- Barra de Estatísticas em Tempo Real e Ações em Lote -->
+        <div class="presencas-toolbar-resumo">
+          <div class="presencas-stats-badges">
+            <div class="presenca-stat-badge stat-total">
+              <span class="stat-badge-label">Convocados:</span>
+              <strong id="statPresencasTotal">0</strong>
+            </div>
+            <div class="presenca-stat-badge stat-presente">
+              <span class="stat-badge-label">Presentes:</span>
+              <strong id="statPresencasPresentes">0</strong>
+            </div>
+            <div class="presenca-stat-badge stat-falta">
+              <span class="stat-badge-label">Faltas:</span>
+              <strong id="statPresencasFaltas">0</strong>
+            </div>
+            <div class="presenca-stat-badge stat-justificada">
+              <span class="stat-badge-label">Justificadas:</span>
+              <strong id="statPresencasJustificadas">0</strong>
+            </div>
+          </div>
+
+          <div class="presencas-lote-actions">
+            <button type="button" id="btnMarcarTodosPresentes" class="btn-secondary btn-mini-action" title="Marcar todos como Presente">
+              Todos Presentes
+            </button>
+            <button type="button" id="btnMarcarTodasFaltas" class="btn-secondary btn-mini-action" title="Marcar todos como Falta">
+              Todas Faltas
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabela de Chamada / Presenças Editável -->
+        <div class="table-responsive modal-table-scroll">
+          <table class="table-minimal">
+            <thead>
+              <tr>
+                <th class="th-servidor-docente">Docente / Membro</th>
+                <th class="th-siape-num">SIAPE</th>
+                <th class="th-status-col">Presença</th>
+                <th class="th-justificativa-col">Justificativa</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyModalPresencas">
+              <tr>
+                <td colspan="4" class="table-state-cell">Carregando lista de chamada...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelarPresencasReuniao">Cancelar</button>
+        <button type="submit" class="btn-primary" id="btnSalvarPresencasReuniao">Salvar Alterações de Presença</button>
+      </div>
     </div>
   </div>
 

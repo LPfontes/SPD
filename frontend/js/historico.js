@@ -4,6 +4,7 @@
 
 import { API_BASE, formatarUrlUpload, escapeHtml, formatarData } from './config.js';
 import { state } from './state.js';
+import { abrirModalPresencasReuniao } from './modais.js';
 
 export async function carregarHistoricoReunioes() {
   const tbody = document.getElementById('tbodyListaReunioes');
@@ -40,9 +41,12 @@ export async function carregarHistoricoReunioes() {
         <td><strong>${presentes}</strong> / <strong>${total}</strong></td>
         <td>
           <div class="table-actions-cell">
+            <button type="button" class="btn-table-action btn-table-presencas btn-acao-presencas" data-reuniao-id="${r.id}" title="Alterar lista de presença da reunião">
+              Presenças
+            </button>
             ${(r.folha_frequencia_url || r.imagem_ata_url) ? `
               <a href="${formatarUrlUpload(r.folha_frequencia_url || r.imagem_ata_url)}" target="_blank" rel="noopener noreferrer" class="btn-table-action btn-table-edit" title="Ver Folha de Presença escaneada">
-                Folha de Presença
+                Folha
               </a>
             ` : ''}
             ${r.ata_url ? `
@@ -59,6 +63,16 @@ export async function carregarHistoricoReunioes() {
       </tr>
       `;
     }).join('');
+
+    // Vincula listeners aos botões de Presenças
+    tbody.querySelectorAll('.btn-acao-presencas').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const reuniaoId = btn.getAttribute('data-reuniao-id');
+        if (reuniaoId) {
+          abrirModalPresencasReuniao(reuniaoId);
+        }
+      });
+    });
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="6" class="table-error-cell">${err.message}</td></tr>`;
   }

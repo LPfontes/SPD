@@ -26,7 +26,7 @@ export function fecharModal(modalId) {
 
 export function initModaisReuniao() {
   // 1. Fechar modais ao clicar no backdrop (fora da caixa de diálogo)
-  ['modalNovaReuniao', 'modalDetalhesReuniao', 'modalEditarReuniao'].forEach((modalId) => {
+  ['modalNovaReuniao', 'modalDetalhesReuniao', 'modalEditarReuniao', 'modalPresencasReuniao'].forEach((modalId) => {
     const modalEl = document.getElementById(modalId);
     if (modalEl) {
       modalEl.addEventListener('click', (e) => {
@@ -43,6 +43,7 @@ export function initModaisReuniao() {
       fecharModal('modalNovaReuniao');
       fecharModal('modalDetalhesReuniao');
       fecharModal('modalEditarReuniao');
+      fecharModal('modalPresencasReuniao');
     }
   });
 
@@ -63,6 +64,12 @@ export function initModaisReuniao() {
   const btnCancelarEditar = document.getElementById('btnCancelarEditarReuniao');
   if (btnFecharEditar) btnFecharEditar.addEventListener('click', () => fecharModal('modalEditarReuniao'));
   if (btnCancelarEditar) btnCancelarEditar.addEventListener('click', () => fecharModal('modalEditarReuniao'));
+
+  // Botões do Modal 4 (Alterar Presenças da Reunião)
+  const btnFecharPresencas = document.getElementById('btnFecharModalPresencas');
+  const btnCancelarPresencas = document.getElementById('btnCancelarPresencasReuniao');
+  if (btnFecharPresencas) btnFecharPresencas.addEventListener('click', () => fecharModal('modalPresencasReuniao'));
+  if (btnCancelarPresencas) btnCancelarPresencas.addEventListener('click', () => fecharModal('modalPresencasReuniao'));
 
   // 5. Botões de Ação na Toolbar da Agenda e na Tela Inicial
   const btnAgendaNova = document.getElementById('btnAgendaNovaReuniao');
@@ -114,9 +121,26 @@ export function initModaisReuniao() {
   if (btnLancarPresencas) {
     btnLancarPresencas.addEventListener('click', () => {
       if (state.agendaReuniaoSelecionada) {
-        lancarPresencasReuniao(state.agendaReuniaoSelecionada);
+        fecharModal('modalDetalhesReuniao');
+        abrirModalPresencasReuniao(state.agendaReuniaoSelecionada.id);
       }
     });
+  }
+
+  // 9. Ações do Modal 4 (Alteração de Presenças)
+  const btnMarcarPresentes = document.getElementById('btnMarcarTodosPresentes');
+  if (btnMarcarPresentes) {
+    btnMarcarPresentes.addEventListener('click', () => marcarTodosPresencasModal('PRESENTE'));
+  }
+
+  const btnMarcarFaltas = document.getElementById('btnMarcarTodasFaltas');
+  if (btnMarcarFaltas) {
+    btnMarcarFaltas.addEventListener('click', () => marcarTodosPresencasModal('FALTA'));
+  }
+
+  const btnSalvarPresencas = document.getElementById('btnSalvarPresencasReuniao');
+  if (btnSalvarPresencas) {
+    btnSalvarPresencas.addEventListener('click', salvarPresencasReuniao);
   }
 }
 
@@ -516,5 +540,253 @@ export function lancarPresencasReuniao(reuniao) {
   const colSelect = document.getElementById('ocrReuniaoColegiado');
   if (colSelect && reuniao.colegiado_id) {
     colSelect.value = reuniao.colegiado_id;
+  }
+}
+
+/**
+ * Abre o Modal 4 para Visualizar e Alterar a Lista de Presença da Reunião
+ */
+export async function abrirModalPresencasReuniao(reuniaoId) {
+  try {
+    const res = await fetch(`${API_BASE}/reunioes/${reuniaoId}`);
+    if (!res.ok) throw new Error('Não foi possível obter dados da reunião.');
+    const reuniao = await res.json();
+    state.agendaReuniaoSelecionada = reuniao;
+
+    // Atualiza cabeçalho do modal
+    const infoBadge = document.getElementById('badgeModalPresencasReuniaoInfo');
+    if (infoBadge) {
+      const tipoFmt = reuniao.tipo === 'EXTRAORDINARIA' ? 'Extraordinária' : 'Ordinária';
+      infoBadge.textContent = `Reunião #${reuniao.numero} (${tipoFmt})`;
+    }
+
+    const colNomeEl = document.getElementById('modalPresencasColegiadoNome');
+    if (colNomeEl) colNomeEl.textContent = reuniao.colegiado_nome || '-';
+
+    const dataHoraEl = document.getElementById('modalPresencasDataHora');
+    if (dataHoraEl) {
+      const horaStr = reuniao.horario ? ` às ${reuniao.horario.toString().slice(0, 5)}` : '';
+      dataHoraEl.textContent = `${formatarData(reuniao.data)}${horaStr}`;
+    }
+
+    const statusAtualEl = document.getElementById('modalPresencasStatusAtual');
+    if (statusAtualEl) {
+      statusAtualEl.textContent = reuniao.status || 'AGENDADA';
+      statusAtualEl.className = 'badge-text ' + (reuniao.status === 'CONCLUIDA' ? 'badge-presente' : (reuniao.status === 'CANCELADA' ? 'badge-falta' : 'badge-justificada'));
+    }
+
+    const tbody = document.getElementById('tbodyModalPresencas');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="4" class="table-state-cell">Carregando lista de chamada...</td></tr>';
+
+    // Busca todos os docentes do colegiado para garantir listagem completa
+    let todosDocentesColegiado = [];
+    if (reuniao.colegiado_id) {
+      const docRes = await fetch(`${API_BASE}/docentes?colegiado_id=${reuniao.colegiado_id}`);
+      if (docRes.ok) todosDocentesColegiado = await docRes.json();
+    }
+
+    // Mapeia presenças já registradas
+    const presencasMap = new Map();
+    (reuniao.presencas || []).forEach((p) => {
+      presencasMap.set(p.docente_id, p);
+    });
+
+    // Constrói lista unificada
+    const listaPresencas = [];
+    const idsProcessados = new Set();
+
+    todosDocentesColegiado.forEach((doc) => {
+      idsProcessados.add(doc.id);
+      const reg = presencasMap.get(doc.id);
+      listaPresencas.push({
+        docente_id: doc.id,
+        nome: doc.nome,
+        siape: doc.siape,
+        status: reg ? reg.status : 'FALTA',
+        justificativa: reg ? (reg.justificativa || '') : '',
+      });
+    });
+
+    // Inclui docentes que estejam nas presenças mas não vieram na listagem padrão do colegiado
+    (reuniao.presencas || []).forEach((p) => {
+      if (!idsProcessados.has(p.docente_id)) {
+        listaPresencas.push({
+          docente_id: p.docente_id,
+          nome: p.docente_nome,
+          siape: p.siape,
+          status: p.status,
+          justificativa: p.justificativa || '',
+        });
+      }
+    });
+
+    // Ordena alfabeticamente
+    listaPresencas.sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+
+    state.presencasEmEdicao = {
+      reuniaoId,
+      lista: listaPresencas,
+    };
+
+    renderizarLinhasModalPresencas(listaPresencas);
+    atualizarContadoresModalPresencas();
+    abrirModal('modalPresencasReuniao');
+  } catch (err) {
+    alert(`Erro ao abrir lista de presenças: ${err.message}`);
+  }
+}
+
+/**
+ * Renderiza a grade de docentes e presenças dentro do Modal 4
+ */
+export function renderizarLinhasModalPresencas(lista) {
+  const tbody = document.getElementById('tbodyModalPresencas');
+  if (!tbody) return;
+
+  if (lista.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" class="table-state-cell">Nenhum docente vinculado a este colegiado.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = lista.map((doc, idx) => `
+    <tr data-docente-id="${doc.docente_id}">
+      <td>
+        <strong>${escapeHtml(doc.nome || '-')}</strong>
+      </td>
+      <td>
+        <span class="table-cell-mono">${escapeHtml(doc.siape || '-')}</span>
+      </td>
+      <td>
+        <select class="table-input-cell select-presenca-status" data-idx="${idx}">
+          <option value="PRESENTE" ${doc.status === 'PRESENTE' ? 'selected' : ''}>PRESENTE</option>
+          <option value="FALTA" ${doc.status === 'FALTA' ? 'selected' : ''}>FALTA</option>
+          <option value="JUSTIFICADA" ${doc.status === 'JUSTIFICADA' ? 'selected' : ''}>JUSTIFICADA</option>
+        </select>
+      </td>
+      <td>
+        <input type="text" class="table-input-cell input-presenca-justificativa" data-idx="${idx}" 
+               value="${escapeHtml(doc.justificativa || '')}" 
+               placeholder="Motivo da falta (opcional)..." />
+      </td>
+    </tr>
+  `).join('');
+
+  // Adiciona listeners para atualizar contadores e estado em tempo real
+  tbody.querySelectorAll('.select-presenca-status').forEach((select) => {
+    select.addEventListener('change', (e) => {
+      const idx = Number(e.target.getAttribute('data-idx'));
+      if (state.presencasEmEdicao?.lista?.[idx]) {
+        state.presencasEmEdicao.lista[idx].status = e.target.value;
+      }
+      atualizarContadoresModalPresencas();
+    });
+  });
+
+  tbody.querySelectorAll('.input-presenca-justificativa').forEach((input) => {
+    input.addEventListener('input', (e) => {
+      const idx = Number(e.target.getAttribute('data-idx'));
+      if (state.presencasEmEdicao?.lista?.[idx]) {
+        state.presencasEmEdicao.lista[idx].justificativa = e.target.value;
+      }
+    });
+  });
+}
+
+/**
+ * Atualiza os contadores de quórum em tempo real do Modal 4
+ */
+export function atualizarContadoresModalPresencas() {
+  const lista = state.presencasEmEdicao?.lista || [];
+  let presentes = 0;
+  let faltas = 0;
+  let justificadas = 0;
+
+  lista.forEach((d) => {
+    if (d.status === 'PRESENTE') presentes++;
+    else if (d.status === 'JUSTIFICADA') justificadas++;
+    else faltas++;
+  });
+
+  const elTotal = document.getElementById('statPresencasTotal');
+  const elPres = document.getElementById('statPresencasPresentes');
+  const elFaltas = document.getElementById('statPresencasFaltas');
+  const elJust = document.getElementById('statPresencasJustificadas');
+
+  if (elTotal) elTotal.textContent = lista.length;
+  if (elPres) elPres.textContent = presentes;
+  if (elFaltas) elFaltas.textContent = faltas;
+  if (elJust) elJust.textContent = justificadas;
+}
+
+/**
+ * Marca todos os docentes com o mesmo status em lote no Modal 4
+ */
+export function marcarTodosPresencasModal(statusAlvo) {
+  if (!state.presencasEmEdicao?.lista) return;
+
+  state.presencasEmEdicao.lista.forEach((item) => {
+    item.status = statusAlvo;
+  });
+
+  const selects = document.querySelectorAll('#tbodyModalPresencas .select-presenca-status');
+  selects.forEach((s) => {
+    s.value = statusAlvo;
+  });
+
+  atualizarContadoresModalPresencas();
+}
+
+/**
+ * Salva a alteração da lista de presenças via PUT /api/reunioes/:id/presencas
+ */
+export async function salvarPresencasReuniao() {
+  if (!state.presencasEmEdicao?.reuniaoId) return;
+
+  const reuniaoId = state.presencasEmEdicao.reuniaoId;
+  const lista = state.presencasEmEdicao.lista || [];
+
+  const btnSalvar = document.getElementById('btnSalvarPresencasReuniao');
+  if (btnSalvar) {
+    btnSalvar.disabled = true;
+    btnSalvar.textContent = 'Gravando alterações...';
+  }
+
+  try {
+    const payload = {
+      presencas: lista.map((item) => ({
+        docente_id: item.docente_id,
+        status: item.status,
+        justificativa: item.justificativa ? item.justificativa.trim() : null,
+      })),
+    };
+
+    const res = await fetch(`${API_BASE}/reunioes/${reuniaoId}/presencas`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Falha ao atualizar presenças da reunião.');
+    }
+
+    fecharModal('modalPresencasReuniao');
+    state.presencasEmEdicao = null;
+
+    carregarEstatisticas();
+    if (typeof carregarHistoricoReunioes === 'function') {
+      carregarHistoricoReunioes();
+    }
+    await carregarReunioesAgenda();
+
+    alert('Lista de presença atualizada com sucesso!');
+  } catch (err) {
+    alert(`Erro ao salvar presenças: ${err.message}`);
+  } finally {
+    if (btnSalvar) {
+      btnSalvar.disabled = false;
+      btnSalvar.textContent = 'Salvar Alterações de Presença';
+    }
   }
 }

@@ -72,4 +72,21 @@ describe('Fase 1 - Estrutura HTML da Aba de Agenda e Modais', () => {
     expect(htmlContent).toContain('id="btnSalvarEdicaoReuniao"');
     expect(htmlContent).toContain('id="btnFecharModalEditar"');
   });
+
+  it('deve conter o modal 4: Alterar Lista de Presença da Reunião com tabela e ações', () => {
+    expect(htmlContent).toContain('id="modalPresencasReuniao"');
+    expect(htmlContent).toContain('id="tituloModalPresencas"');
+    expect(htmlContent).toContain('id="badgeModalPresencasReuniaoInfo"');
+    expect(htmlContent).toContain('id="modalPresencasColegiadoNome"');
+    expect(htmlContent).toContain('id="modalPresencasDataHora"');
+    expect(htmlContent).toContain('id="statPresencasTotal"');
+    expect(htmlContent).toContain('id="statPresencasPresentes"');
+    expect(htmlContent).toContain('id="statPresencasFaltas"');
+    expect(htmlContent).toContain('id="statPresencasJustificadas"');
+    expect(htmlContent).toContain('id="btnMarcarTodosPresentes"');
+    expect(htmlContent).toContain('id="btnMarcarTodasFaltas"');
+    expect(htmlContent).toContain('id="tbodyModalPresencas"');
+    expect(htmlContent).toContain('id="btnSalvarPresencasReuniao"');
+    expect(htmlContent).toContain('id="btnCancelarPresencasReuniao"');
+  });
 });

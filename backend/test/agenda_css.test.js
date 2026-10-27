@@ -62,4 +62,14 @@ describe('Fase 2 - Estilos CSS da Agenda, Calendário e Modais', () => {
   it('deve conter media queries para responsividade em dispositivos móveis', () => {
     expect(cssContent).toContain('@media (max-width: 768px)');
   });
+
+  it('deve conter estilos específicos para o Modal 4 de alteração de presenças', () => {
+    expect(cssContent).toContain('.modal-dialog-large');
+    expect(cssContent).toContain('.presencas-meta-banner');
+    expect(cssContent).toContain('.presencas-toolbar-resumo');
+    expect(cssContent).toContain('.presencas-stats-badges');
+    expect(cssContent).toContain('.presenca-stat-badge');
+    expect(cssContent).toContain('.modal-table-scroll');
+    expect(cssContent).toContain('.btn-table-presencas');
+  });
 });

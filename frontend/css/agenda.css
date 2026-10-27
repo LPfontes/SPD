@@ -445,3 +445,106 @@
     padding: 0.15rem 0.25rem;
   }
 }
+
+/* ==========================================================================
+   MODAL 4: ALTERAÇÃO DA LISTA DE PRESENÇAS
+   ========================================================================== */
+
+.modal-dialog-large {
+  max-width: 860px;
+}
+
+.presencas-meta-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  padding: 0.75rem 1rem;
+  background-color: var(--bg-hover);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+}
+
+.presencas-meta-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.presencas-meta-label {
+  color: var(--text-muted);
+}
+
+.presencas-toolbar-resumo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.presencas-stats-badges {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.presenca-stat-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-surface);
+}
+
+.presenca-stat-badge.stat-presente {
+  border-color: #86efac;
+  background-color: var(--badge-presente-bg);
+  color: var(--badge-presente-text);
+}
+
+.presenca-stat-badge.stat-falta {
+  border-color: #fca5a5;
+  background-color: var(--badge-falta-bg);
+  color: var(--badge-falta-text);
+}
+
+.presenca-stat-badge.stat-justificada {
+  border-color: #fde047;
+  background-color: var(--badge-justificada-bg);
+  color: var(--badge-justificada-text);
+}
+
+.presencas-lote-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.modal-table-scroll {
+  max-height: 48vh;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.btn-table-presencas {
+  background-color: transparent;
+  color: var(--brand-primary);
+  border: 1px solid var(--border-color);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  transition: all 0.15s ease;
+}
+
+.btn-table-presencas:hover {
+  background-color: var(--brand-primary);
+  color: #fff;
+}
