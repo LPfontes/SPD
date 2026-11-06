@@ -1,14 +1,20 @@
 import pool from '../db/index.js';
+import { consultarRelatorioPorPeriodo } from './relatoriosController.js';
 
 export const indicesController = {
   /**
    * GET /api/indices
-   * Consulta consolidada dos índices de assiduidade de todos os docentes
+   * Consulta consolidada dos índices de assiduidade de todos os docentes (ou filtrada por período)
    */
   async list(req, res) {
-    const { colegiado_id } = req.query;
+    const { colegiado_id, data_inicio, data_fim } = req.query;
 
     try {
+      if (data_inicio || data_fim) {
+        const rows = await consultarRelatorioPorPeriodo({ data_inicio, data_fim, colegiado_id });
+        return res.status(200).json(rows);
+      }
+
       let query = `
         SELECT 
           i.docente_id,
@@ -53,6 +59,9 @@ export const indicesController = {
       const result = await pool.query(query, params);
       return res.status(200).json(result.rows);
     } catch (err) {
+      if (err.status === 400) {
+        return res.status(400).json({ error: err.message });
+      }
       console.error('Erro ao consultar índices:', err);
       return res.status(500).json({ error: 'Erro interno ao consultar índices.' });
     }

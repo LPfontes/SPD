@@ -2,10 +2,15 @@
  * SPD - Relatórios Analíticos e Indicadores de Assiduidade
  */
 
-import { API_BASE, escapeHtml } from './config.js';
+import { API_BASE, escapeHtml, normalizarDataParaIso, aplicarMascaraData } from './config.js';
 import { state } from './state.js';
 
 export function initRelatorios() {
+  const inputInicio = document.getElementById('filtroDataInicio');
+  const inputFim = document.getElementById('filtroDataFim');
+  if (inputInicio) aplicarMascaraData(inputInicio);
+  if (inputFim) aplicarMascaraData(inputFim);
+
   const btnFiltrar = document.getElementById('btnFiltrarRelatorio');
   if (btnFiltrar) {
     btnFiltrar.addEventListener('click', () => carregarRelatorios(true));
@@ -23,15 +28,18 @@ export async function carregarRelatorios(filtrarPeriodo = false) {
     if (filtrarPeriodo) {
       const inputInicio = document.getElementById('filtroDataInicio');
       const inputFim = document.getElementById('filtroDataFim');
-      const dataInicio = inputInicio ? inputInicio.value : '';
-      const dataFim = inputFim ? inputFim.value : '';
+      const dataInicio = inputInicio ? normalizarDataParaIso(inputInicio.value) : '';
+      const dataFim = inputFim ? normalizarDataParaIso(inputFim.value) : '';
       if (dataInicio && dataFim) {
         url = `${API_BASE}/indices?data_inicio=${dataInicio}&data_fim=${dataFim}`;
       }
     }
 
     const res = await fetch(url);
-    if (!res.ok) throw new Error('Falha ao listar dados analíticos');
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody.error || 'Falha ao listar dados analíticos');
+    }
 
     const indices = await res.json();
     state.indicesList = indices;

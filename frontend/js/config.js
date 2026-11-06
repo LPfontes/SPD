@@ -85,3 +85,21 @@ export function formatarData(dataIso) {
   if (!dataIso) return '-';
   return formatarDataParaBr(dataIso);
 }
+
+/**
+ * Aplica máscara DD/MM/AAAA em um campo de texto de data
+ */
+export function aplicarMascaraData(input) {
+  if (!input) return;
+  input.addEventListener('input', (e) => {
+    let v = e.target.value.replace(/\D/g, '');
+    if (v.length > 8) v = v.slice(0, 8);
+
+    if (v.length > 4) {
+      v = `${v.slice(0, 2)}/${v.slice(2, 4)}/${v.slice(4)}`;
+    } else if (v.length > 2) {
+      v = `${v.slice(0, 2)}/${v.slice(2)}`;
+    }
+    e.target.value = v;
+  });
+}

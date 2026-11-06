@@ -2,7 +2,7 @@
  * SPD - Fluxo de Frequência, OCR e Prevenção de Falsos Positivos
  */
 
-import { API_BASE, escapeHtml } from './config.js';
+import { API_BASE, escapeHtml, aplicarMascaraData } from './config.js';
 import { state } from './state.js';
 import { carregarEstatisticas } from './stats.js';
 import { carregarHistoricoReunioes } from './historico.js';
@@ -185,23 +185,6 @@ export function initFrequenciaOcr() {
   if (btnConfirmarAta) {
     btnConfirmarAta.addEventListener('click', confirmarAtaOcr);
   }
-}
-
-/**
- * Aplica máscara e validação estrita DD/MM/AAAA no campo de data da reunião
- */
-function aplicarMascaraData(input) {
-  input.addEventListener('input', (e) => {
-    let v = e.target.value.replace(/\D/g, '');
-    if (v.length > 8) v = v.slice(0, 8);
-
-    if (v.length > 4) {
-      v = `${v.slice(0, 2)}/${v.slice(2, 4)}/${v.slice(4)}`;
-    } else if (v.length > 2) {
-      v = `${v.slice(0, 2)}/${v.slice(2)}`;
-    }
-    e.target.value = v;
-  });
 }
 
 function renderizarConferenciaOcr(dados) {
