@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -14,17 +14,7 @@
        ====================================================================== -->
   <header class="app-header">
     <div class="header-container">
-      <div class="header-brand">
-        <h1 style="font-size: 1.1rem; font-weight: 700; color: var(--primary-blue); margin: 0;">SPD &bull; Colegiado</h1>
-      </div>
-      <div class="header-actions" style="display: flex; align-items: center; gap: 0.75rem;">
-        <div id="userBadge" style="display: none; font-size: 0.85rem; color: var(--text-main); font-weight: 600;">
-          <span id="userBadgeName">--</span>
-          <span id="userBadgeRole" style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; background: var(--bg-surface-alt); padding: 0.15rem 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); margin-left: 0.35rem;">--</span>
-        </div>
-        <button id="btnAuthAction" class="btn-secondary" type="button" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">
-          Entrar
-        </button>
+      <div class="header-actions">
         <button id="btnThemeToggle" class="btn-theme-toggle" type="button" aria-label="Alternar tema">
           Modo Escuro
         </button>
@@ -36,64 +26,59 @@
        CONTEÚDO PRINCIPAL (PÁGINA DE ABERTURA)
        ====================================================================== -->
   <main class="main-content">
-    <!-- Resumo Rápido de Métricas Institucionais (Visível para Admin) -->
+    <!-- Resumo Rápido de Métricas Institucionais -->
     <section id="sectionStatsGrid" class="stats-grid">
       <div class="stat-box">
         <div class="stat-label">Docentes Cadastrados</div>
         <div id="statTotalDocentes" class="stat-value">--</div>
-        <div class="stat-note">Servidores ativos no colegiado</div>
       </div>
 
       <div class="stat-box stat-sucesso">
         <div class="stat-label">Reuniões Concluídas</div>
         <div id="statReunioesConcluidas" class="stat-value">--</div>
-        <div class="stat-note">Atas de chamada registradas</div>
       </div>
 
       <div class="stat-box stat-risco">
-        <div class="stat-label">Docentes em Risco (US4)</div>
+        <div class="stat-label">Docentes em Risco </div>
         <div id="statDocentesRisco" class="stat-value">--</div>
-        <div class="stat-note">Alerta prévio: 2 faltas consecutivas</div>
       </div>
     </section>
 
     <!-- CABEÇALHO DE TABS (HERO ACTIONS GRID) -->
     <nav class="hero-actions-grid tabs-header" role="tablist" aria-label="Navegação em Abas">
-      <!-- ABAS DO ADMINISTRADOR -->
+      <!-- 1. CADASTRAR FREQUÊNCIA -->
       <button id="btnNavFrequencia" class="action-card-btn active tab-admin" role="tab" aria-selected="true" aria-controls="sectionFrequencia" type="button">
         <div>
           <h3 class="action-title">Cadastrar Frequência</h3>
         </div>
+        
       </button>
 
+      <!-- 2. PRESENÇAS -->
       <button id="btnNavPresencas" class="action-card-btn tab-admin" role="tab" aria-selected="false" aria-controls="sectionPresencas" type="button">
         <div>
           <h3 class="action-title">Presenças</h3>
         </div>
       </button>
 
+      <!-- 3. AGENDA (CALENDÁRIO) -->
+      <button id="btnNavAgenda" class="action-card-btn tab-admin" role="tab" aria-selected="false" aria-controls="sectionAgenda" type="button">
+        <div>
+          <h3 class="action-title">Agenda</h3>
+        </div>
+      </button>
+
+      <!-- 3. RELATÓRIOS -->
       <button id="btnNavRelatorios" class="action-card-btn tab-admin" role="tab" aria-selected="false" aria-controls="sectionRelatorios" type="button">
         <div>
           <h3 class="action-title">Relatórios</h3>
         </div>
       </button>
 
-      <button id="btnNavUsuarios" class="action-card-btn tab-admin" role="tab" aria-selected="false" aria-controls="sectionUsuarios" type="button">
+      <!-- 4. COLEGIADOS E DOCENTES -->
+      <button id="btnNavCadastros" class="action-card-btn" role="tab" aria-selected="false" aria-controls="sectionCadastros" type="button">
         <div>
-          <h3 class="action-title">Usuários & Acessos</h3>
-        </div>
-      </button>
-
-      <!-- ABAS DO VISITANTE (DOCENTE) -->
-      <button id="btnNavMinhaFrequencia" class="action-card-btn tab-visitante" role="tab" aria-selected="false" aria-controls="sectionMinhaFrequencia" type="button" style="display: none;">
-        <div>
-          <h3 class="action-title">Minhas Faltas & Frequência</h3>
-        </div>
-      </button>
-
-      <button id="btnNavReunioesAgendadas" class="action-card-btn tab-visitante" role="tab" aria-selected="false" aria-controls="sectionReunioesAgendadas" type="button" style="display: none;">
-        <div>
-          <h3 class="action-title">Próximas Reuniões</h3>
+          <h3 class="action-title">Colegiados &amp; Docentes</h3>
         </div>
       </button>
     </nav>
@@ -103,40 +88,28 @@
       <!-- ====================================================================
            SEÇÃO 1: CADASTRAR FREQUÊNCIA (MANUAL E OCR)
            ==================================================================== -->
-      <section id="sectionFrequencia" class="view-section active" role="tabpanel" aria-labelledby="btnNavFrequencia">
-        <div class="section-title-bar">
-          <h3 class="section-heading">Cadastrar Frequência de Reunião</h3>
-        </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+      <section id="sectionFrequencia" class="view-section active tab-admin-view" role="tabpanel" aria-labelledby="btnNavFrequencia">
+      <div class="frequencia-options-grid">
         
         <!-- Opção A: Leitura Automática via OCR Local -->
-        <div style="border: 1px solid var(--border-color); padding: 1.5rem; border-radius: var(--radius-md); background-color: var(--bg-surface-alt);">
-          <h4 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary-blue);">Importar Folha via OCR</h4>
-          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
-            Envie a foto ou digitalização da folha de presença (ex: modelo UFPB). O sistema reconhecerá o cabeçalho e presenças automaticamente.
+        <div id="cardDropOcr" class="option-card option-card-alt">
+          <h4 class="option-card-title">Importar Imagem Presença</h4>
+          <p class="option-card-desc">
+            Selecione uma imagem (.png, .jpg) ou documento escaneado da ata para leitura automática de presenças via OCR.
           </p>
-          
-          <form id="formOcrUpload" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 0.75rem;">
-            <input type="file" id="inputOcrFile" accept="image/*,.pdf" style="font-size: 0.85rem; padding: 0.5rem; border: 1px dashed var(--border-color); background: var(--bg-surface);">
-            <div style="display: flex; gap: 0.5rem;">
-              <button id="btnProcessarOcr" class="action-card-btn" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem; width: auto;">
-                Processar Imagem OCR
-              </button>
-              <button id="btnTestarImagemExemplo" class="btn-secondary" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem;">
-                Carregar Exemplo UFPB (teste1.png)
-              </button>
-            </div>
-          </form>
+          <div class="option-card-actions">
+            <input type="file" id="inputOcrFile" accept="image/*,.pdf" class="visually-hidden" />
+            <button id="btnProcessarOcr" class="action-card-btn btn-processar-action" type="button" onclick="document.getElementById('inputOcrFile').click()">
+              Selecionar e Processar Imagem
+            </button>
+            <span id="ocrStatusMsg" class="ocr-status-feedback"></span>
+          </div>
         </div>
 
         <!-- Opção B: Lançamento Manual -->
-        <div style="border: 1px solid var(--border-color); padding: 1.5rem; border-radius: var(--radius-md); background-color: var(--bg-surface);">
-          <h4 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary-blue);">Nova Reunião e Chamada Manual</h4>
-          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
-            Cadastre a data, número e pauta de uma reunião para realizar a chamada nominal manualmente na tela.
-          </p>
-          <button id="btnNovaReuniaoManual" class="action-card-btn" type="button" style="padding: 0.65rem 1rem; font-size: 0.85rem; width: auto;">
+        <div class="option-card">
+          <h4 class="option-card-title">Nova Reunião</h4>
+          <button id="btnNovaReuniaoManual" class="action-card-btn btn-nova-reuniao-action" type="button">
             Criar Nova Reunião &rarr;
           </button>
         </div>
@@ -144,35 +117,130 @@
       </div>
 
       <!-- Área de Prévia e Conferência do OCR -->
-      <div id="painelConferenciaOcr" style="display: none; border-top: 2px solid var(--border-color); padding-top: 1.5rem;">
-        <h4 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem;">Conferência de Leitura OCR</h4>
+      <div id="painelConferenciaOcr" class="ocr-conferencia-section hidden">
+        <h4 class="ocr-conferencia-heading">Conferência de Leitura OCR</h4>
         
-        <div id="alertaNaoEncontrados" class="alert-box-warning" style="display: none;">
-          <strong>Atenção:</strong> Foram detectados nomes ou SIAPEs que não constam no cadastro do colegiado. Revise-os abaixo para evitar falsos positivos antes de gravar a ata.
+        <!-- Barra de Metadados da Reunião (Data, Horário, Número, Colegiado, Tipo) -->
+        <div class="ocr-metadata-toolbar">
+          <div class="ocr-metadata-toolbar-title">
+            Dados da Reunião
+          </div>
+          <div class="ocr-metadata-grid">
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="ocrReuniaoNumero">Número:</label>
+              <input type="number" id="ocrReuniaoNumero" class="filtro-field-input" min="1" placeholder="Ex: 31" required />
+            </div>
+
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="ocrReuniaoTipo">Tipo:</label>
+              <select id="ocrReuniaoTipo" class="filtro-field-input">
+                <option value="ORDINARIA">Ordinária</option>
+                <option value="EXTRAORDINARIA">Extraordinária</option>
+              </select>
+            </div>
+
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="ocrReuniaoData">Data:</label>
+              <input type="text" id="ocrReuniaoData" class="filtro-field-input" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off" required />
+            </div>
+
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="ocrReuniaoHorario">Horário:</label>
+              <input type="time" id="ocrReuniaoHorario" class="filtro-field-input" required />
+            </div>
+
+            <div class="filtro-form-group ocr-field-colegiado">
+              <div class="colegiado-label-row">
+                <label class="filtro-field-label" for="ocrReuniaoColegiado">Colegiado:</label>
+                <span id="badgeStatusColegiado" class="badge-text badge-falta hidden">Não Cadastrado</span>
+              </div>
+              <div class="colegiado-input-row">
+                <select id="ocrReuniaoColegiado" class="filtro-field-input" required>
+                  <option value="">Carregando colegiados...</option>
+                </select>
+                <button type="button" id="btnAdicionarColegiadoOcr" class="btn-secondary btn-add-colegiado-action hidden" title="Cadastrar colegiado lido na ata">
+                  + Adicionar Colegiado
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="table-responsive">
-          <table class="table-minimal">
-            <thead>
-              <tr>
-                <th>Servidor / Docente</th>
-                <th>SIAPE</th>
-                <th>Status Sugerido</th>
-                <th>Justificativa</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody id="tbodyOcrConferencia">
-              <!-- Linhas populadas dinamicamente -->
-            </tbody>
-          </table>
+        <div id="alertaNaoEncontrados" class="alert-box-warning hidden">
+          <strong>Atenção:</strong> Foram detectados nomes ou SIAPEs que não constam no cadastro do colegiado. Revise-os abaixo para evitar falsos positivos antes de gravar a presença.
         </div>
 
-        <div style="margin-top: 1.25rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
-          <button id="btnCancelarOcr" class="btn-secondary" type="button">Descartar</button>
-          <button id="btnConfirmarAtaOcr" class="action-card-btn" type="button" style="padding: 0.65rem 1.25rem; font-size: 0.9rem; width: auto;">
-            Confirmar e Gravar Ata
-          </button>
+        <!-- Barra de Ações em Lote para Docentes Não Cadastrados -->
+        <div id="barraAcoesDocentesOcr" class="ocr-batch-toolbar hidden">
+          <div class="ocr-batch-left">
+            <span class="ocr-batch-title">Docentes Não Cadastrados:</span>
+            <span id="badgeContadorNaoCadastrados" class="badge-text badge-falta">0 pendentes</span>
+          </div>
+          <div class="ocr-batch-right">
+            <label class="ocr-batch-checkbox-label" for="chkMarcarTodosOcr">
+              <input type="checkbox" id="chkMarcarTodosOcr" checked />
+              <span>Marcar todos</span>
+            </label>
+            <button type="button" id="btnAdicionarDocentesLote" class="btn-batch-add-docentes">
+              + Adicionar Docentes
+            </button>
+          </div>
+        </div>
+
+        <!-- Layout Lado a Lado: Imagem do Documento vs Tabela de Conferência -->
+        <div class="ocr-split-view">
+          
+          <!-- Coluna 1: Visualizador da Imagem Escaneada -->
+          <div class="ocr-image-viewer-card">
+            <div class="ocr-image-viewer-header">
+              <span class="ocr-image-viewer-title">
+                <svg class="ocr-icon-doc" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5"/>
+                  <polyline points="21 15 16 10 5 21"/>
+                </svg>
+                Folha Escaneada
+              </span>
+              <div class="ocr-zoom-controls">
+                <button type="button" id="btnZoomOutOcr" class="btn-zoom" title="Diminuir zoom">-</button>
+                <span id="labelZoomOcr" class="zoom-level-text">100%</span>
+                <button type="button" id="btnZoomInOcr" class="btn-zoom" title="Aumentar zoom">+</button>
+                <button type="button" id="btnResetZoomOcr" class="btn-zoom-reset" title="Ajustar à tela">Ajustar</button>
+              </div>
+            </div>
+            
+            <div id="ocrImageScrollWrapper" class="ocr-image-scroll-wrapper">
+              <img id="imgPreviaOcr" src="" alt="Folha de frequência OCR" class="ocr-preview-img" />
+            </div>
+          </div>
+
+          <!-- Coluna 2: Tabela de Conferência Editável -->
+          <div class="table-responsive ocr-table-wrapper">
+            <table class="table-minimal">
+              <thead>
+                <tr>
+                  <th class="th-servidor-docente">Servidor / Docente</th>
+                  <th class="th-siape-num">SIAPE</th>
+                  <th class="th-status-col">Status</th>
+                  <th class="th-justificativa-col">Justificativa</th>
+                  <th class="th-acoes-col">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyOcrConferencia">
+                <!-- Linhas populadas dinamicamente -->
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+
+        <div class="ocr-footer-actions">
+          <div class="ocr-footer-actions-inner">
+            <button id="btnCancelarOcr" class="btn-secondary" type="button">Descartar</button>
+            <button id="btnConfirmarAtaOcr" class="action-card-btn btn-confirmar-presencas" type="button">
+              Confirmar e Gravar presenças
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -180,10 +248,7 @@
     <!-- ====================================================================
          SEÇÃO 2: HISTÓRICO DE PRESENÇAS E REUNIÕES
          ==================================================================== -->
-    <section id="sectionPresencas" class="view-section" role="tabpanel" aria-labelledby="btnNavPresencas">
-      <div class="section-title-bar">
-        <h3 class="section-heading">Histórico de Reuniões e Presenças</h3>
-      </div>
+    <section id="sectionPresencas" class="view-section tab-admin-view" role="tabpanel" aria-labelledby="btnNavPresencas">
 
       <div class="table-responsive">
         <table class="table-minimal">
@@ -199,7 +264,7 @@
           </thead>
           <tbody id="tbodyListaReunioes">
             <tr>
-              <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Carregando reuniões...</td>
+              <td colspan="6" class="table-state-cell">Carregando reuniões...</td>
             </tr>
           </tbody>
         </table>
@@ -207,24 +272,63 @@
     </section>
 
     <!-- ====================================================================
-         SEÇÃO 3: RELATÓRIOS E ALERTAS DE RISCO (US4, US5, US6)
+         SEÇÃO AGENDA: CALENDÁRIO MENSAL E GERENCIAMENTO DE REUNIÕES
          ==================================================================== -->
-    <section id="sectionRelatorios" class="view-section" role="tabpanel" aria-labelledby="btnNavRelatorios">
-      <div class="section-title-bar">
-        <h3 class="section-heading">Relatórios Analíticos e Indicadores de Assiduidade</h3>
+    <section id="sectionAgenda" class="view-section tab-admin-view" role="tabpanel" aria-labelledby="btnNavAgenda">
+      <!-- Barra de Ferramentas da Agenda -->
+      <div class="agenda-toolbar">
+        <div class="agenda-nav-group">
+          <button type="button" id="btnAgendaMesAnterior" class="btn-secondary btn-agenda-nav" title="Mês Anterior">&larr; Anterior</button>
+          <button type="button" id="btnAgendaHoje" class="btn-secondary btn-agenda-hoje">Hoje</button>
+          <button type="button" id="btnAgendaMesProximo" class="btn-secondary btn-agenda-nav" title="Próximo Mês">Próximo &rarr;</button>
+          <h3 id="agendaTituloMesAno" class="agenda-mes-ano">Carregando...</h3>
+        </div>
+
+        <div class="agenda-actions-group">
+          <div class="agenda-filtro-group">
+            <label for="agendaFiltroColegiado" class="filtro-field-label">Colegiado:</label>
+            <select id="agendaFiltroColegiado" class="filtro-field-input select-agenda-filtro">
+              <option value="">Todos os Colegiados</option>
+            </select>
+          </div>
+          <button type="button" id="btnAgendaNovaReuniao" class="btn-primary btn-nova-reuniao-agenda">
+            + Nova Reunião
+          </button>
+        </div>
       </div>
 
+      <!-- Grade do Calendário -->
+      <div class="calendar-wrapper">
+        <div class="calendar-weekdays-header">
+          <div class="calendar-weekday">Dom</div>
+          <div class="calendar-weekday">Seg</div>
+          <div class="calendar-weekday">Ter</div>
+          <div class="calendar-weekday">Qua</div>
+          <div class="calendar-weekday">Qui</div>
+          <div class="calendar-weekday">Sex</div>
+          <div class="calendar-weekday">Sáb</div>
+        </div>
+        <div id="gridDiasCalendario" class="calendar-grid">
+          <!-- Células geradas dinamicamente via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SEÇÃO 3: RELATÓRIOS E ALERTAS DE RISCO (US4, US5, US6)
+         ==================================================================== -->
+    <section id="sectionRelatorios" class="view-section tab-admin-view" role="tabpanel" aria-labelledby="btnNavRelatorios">
       <!-- Filtro por Período -->
-      <div style="display: flex; gap: 1rem; align-items: flex-end; margin-bottom: 1.5rem; background: var(--bg-surface-alt); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); flex-wrap: wrap;">
-        <div>
-          <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Data Início:</label>
-          <input type="date" id="filtroDataInicio" value="2026-01-01" style="padding: 0.45rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+      <div class="filtros-toolbar">
+        <div class="filtro-form-group">
+          <label class="filtro-field-label" for="filtroDataInicio">Data Início:</label>
+          <input type="text" id="filtroDataInicio" value="01/01/2026" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off" class="filtro-field-input">
         </div>
-        <div>
-          <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Data Fim:</label>
-          <input type="date" id="filtroDataFim" value="2026-12-31" style="padding: 0.45rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+        <div class="filtro-form-group">
+          <label class="filtro-field-label" for="filtroDataFim">Data Fim:</label>
+          <input type="text" id="filtroDataFim" value="31/12/2026" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off" class="filtro-field-input">
         </div>
-        <button id="btnFiltrarRelatorio" class="btn-secondary" type="button" style="padding: 0.45rem 1rem;">
+        <button id="btnFiltrarRelatorio" class="btn-secondary btn-filtrar-action" type="button">
           Filtrar Período
         </button>
       </div>
@@ -247,7 +351,7 @@
           </thead>
           <tbody id="tbodyRelatorioIndices">
             <tr>
-              <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 2rem;">Carregando indicadores...</td>
+              <td colspan="9" class="table-state-cell">Carregando indicadores...</td>
             </tr>
           </tbody>
         </table>
@@ -255,7 +359,158 @@
     </section>
 
     <!-- ====================================================================
-         SEÇÃO 4 (ADMIN): GERENCIAR USUÁRIOS E ACESSOS
+         SEÇÃO 4: GESTÃO DE COLEGIADOS E DOCENTES
+         ==================================================================== -->
+    <section id="sectionCadastros" class="view-section tab-admin-view" role="tabpanel" aria-labelledby="btnNavCadastros">
+
+      <div class="cadastros-container">
+        
+        <!-- CARD 1: GERENCIAR COLEGIADOS -->
+        <div class="gestao-card">
+          <div class="gestao-card-header">
+            <h4 class="gestao-card-title">Colegiados</h4>
+          </div>
+
+          <!-- Formulário inline para novo colegiado -->
+          <form id="formNovoColegiado" class="gestao-form-inline">
+            <div class="form-group-flex">
+              <input type="text" id="inputNomeColegiado" class="filtro-field-input" placeholder="Nome do Colegiado ou Departamento (ex: DRPAS)" required maxlength="255">
+              <button type="submit" class="btn-gestao-action btn-primary" id="btnSalvarColegiado">
+                + Novo Colegiado
+              </button>
+            </div>
+          </form>
+
+          <!-- Tabela de Colegiados -->
+          <div class="table-responsive gestao-table-wrapper">
+            <table class="table-minimal">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Nome do Colegiado</th>
+                  <th>Docentes Vinculados</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyListaColegiados">
+                <tr>
+                  <td colspan="4" class="table-state-cell">Carregando colegiados...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- CARD 2: GERENCIAR DOCENTES -->
+        <div class="gestao-card">
+          <div class="gestao-card-header">
+            <div class="gestao-title-group">
+              <h4 class="gestao-card-title">Docentes</h4>
+              <span id="badgeTotalDocentesGestao" class="badge-alerta badge-sucesso">0 docentes</span>
+            </div>
+            <button id="btnToggleFormDocente" class="btn-gestao-action btn-primary" type="button">
+              + Novo Docente
+            </button>
+          </div>
+
+          <!-- Formulário Retrátil para Cadastrar / Editar Docente -->
+          <div id="cardFormDocente" class="docente-form-card hidden">
+            <div class="docente-form-header">
+              <h5 id="tituloFormDocente" class="docente-form-title">Cadastrar Novo Docente</h5>
+              <button id="btnFecharFormDocente" class="btn-close-form" type="button" aria-label="Fechar formulário">&times;</button>
+            </div>
+            <form id="formDocenteGestao">
+              <input type="hidden" id="inputDocenteId" value="">
+              <div class="docente-form-grid">
+                <div class="filtro-form-group">
+                  <label class="filtro-field-label" for="inputDocenteNome">Nome Completo *</label>
+                  <input type="text" id="inputDocenteNome" class="filtro-field-input" placeholder="Ex: Prof. Dr. Fulano de Tal" required maxlength="255">
+                </div>
+                <div class="filtro-form-group">
+                  <label class="filtro-field-label" for="inputDocenteSiape">SIAPE</label>
+                  <input type="text" id="inputDocenteSiape" class="filtro-field-input" placeholder="Ex: 1234567" maxlength="50">
+                </div>
+                <div class="filtro-form-group">
+                  <label class="filtro-field-label" for="selectDocenteColegiado">Colegiado Vinculado</label>
+                  <select id="selectDocenteColegiado" class="filtro-field-input">
+                    <option value="">(Sem colegiado vinculado)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="docente-form-actions">
+                <button type="button" id="btnCancelarDocente" class="btn-secondary btn-gestao-action">Cancelar</button>
+                <button type="submit" id="btnSalvarDocente" class="btn-primary btn-gestao-action">Salvar Docente</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Filtros de Busca -->
+          <div class="gestao-filtros-row">
+            <div class="filtro-form-group filtro-busca-nome">
+              <label class="filtro-field-label" for="filtroDocenteBusca">Buscar por Nome ou SIAPE:</label>
+              <input type="text" id="filtroDocenteBusca" class="filtro-field-input" placeholder="Digite para pesquisar...">
+            </div>
+            <div class="filtro-form-group filtro-busca-col">
+              <label class="filtro-field-label" for="filtroDocenteColegiado">Filtrar por Colegiado:</label>
+              <select id="filtroDocenteColegiado" class="filtro-field-input">
+                <option value="">Todos os colegiados</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Barra de Ações em Massa (Ativa quando 1 ou mais docentes são selecionados) -->
+          <div id="barraMassaDocentes" class="barra-massa-docentes hidden">
+            <div class="massa-info-group">
+              <span id="badgeMassaSelecionados" class="badge-alerta badge-sucesso">0 selecionados</span>
+              <span class="massa-hint">Ações em lote:</span>
+            </div>
+            <div class="massa-actions-group">
+              <div class="massa-colegiado-box">
+                <select id="selectMassaColegiado" class="filtro-field-input select-massa">
+                  <option value="">Alterar Colegiado para...</option>
+                  <option value="__REMOVER__">(Sem colegiado vinculado)</option>
+                </select>
+                <button type="button" id="btnAplicarMassaColegiado" class="btn-primary btn-massa-action">
+                  Aplicar
+                </button>
+              </div>
+              <button type="button" id="btnExcluirMassaDocentes" class="btn-danger btn-massa-action">
+                Excluir Selecionados
+              </button>
+              <button type="button" id="btnDesmarcarMassaDocentes" class="btn-secondary btn-massa-action">
+                Limpar Seleção
+              </button>
+            </div>
+          </div>
+
+          <!-- Tabela de Docentes -->
+          <div class="table-responsive gestao-table-wrapper">
+            <table class="table-minimal">
+              <thead>
+                <tr>
+                  <th class="th-checkbox-col">
+                    <input type="checkbox" id="checkTodosDocentesGestao" title="Selecionar todos os docentes visíveis" class="checkbox-massa-header">
+                  </th>
+                  <th>Nome Completo</th>
+                  <th>SIAPE</th>
+                  <th>Colegiado</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyListaDocentes">
+                <tr>
+                  <td colspan="5" class="table-state-cell">Carregando docentes...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </section>
+    
+    <!-- ====================================================================
+         SEÇÃO 6 (ADMIN): GERENCIAR USUÁRIOS E ACESSOS
          ==================================================================== -->
     <section id="sectionUsuarios" class="view-section tab-admin-view" role="tabpanel" aria-labelledby="btnNavUsuarios">
       <div class="section-title-bar">
@@ -339,7 +594,7 @@
     </section>
 
     <!-- ====================================================================
-         SEÇÃO 5 (VISITANTE): MINHAS FALTAS E HISTÓRICO DE FREQUÊNCIA
+         SEÇÃO 7 (VISITANTE): MINHAS FALTAS E HISTÓRICO DE FREQUÊNCIA
          ==================================================================== -->
     <section id="sectionMinhaFrequencia" class="view-section tab-visitante-view" role="tabpanel" aria-labelledby="btnNavMinhaFrequencia" style="display: none;">
       <div class="section-title-bar">
@@ -402,7 +657,7 @@
     </section>
 
     <!-- ====================================================================
-         SEÇÃO 6 (VISITANTE): PRÓXIMAS REUNIÕES MARCADAS
+         SEÇÃO 8 (VISITANTE): PRÓXIMAS REUNIÕES MARCADAS
          ==================================================================== -->
     <section id="sectionReunioesAgendadas" class="view-section tab-visitante-view" role="tabpanel" aria-labelledby="btnNavReunioesAgendadas" style="display: none;">
       <div class="section-title-bar">
@@ -434,8 +689,291 @@
   </main>
 
   <!-- ======================================================================
-       MODAL DE AUTENTICAÇÃO (LOGIN)
+       MODAIS DA AGENDA DE REUNIÕES
        ====================================================================== -->
+
+  <!-- Modal 1: Criar / Agendar Nova Reunião -->
+  <div id="modalNovaReuniao" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tituloModalNovaReuniao">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h4 id="tituloModalNovaReuniao" class="modal-title">Nova Reunião de Colegiado</h4>
+        <button type="button" class="btn-close-modal" id="btnFecharModalNovaReuniao" aria-label="Fechar formulário">&times;</button>
+      </div>
+      <form id="formNovaReuniao">
+        <div class="modal-body">
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalNovaReuniaoColegiado">Colegiado *</label>
+            <select id="modalNovaReuniaoColegiado" class="filtro-field-input" required>
+              <option value="">Selecione o Colegiado...</option>
+            </select>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalNovaReuniaoNumero">Número da Reunião *</label>
+              <input type="number" id="modalNovaReuniaoNumero" class="filtro-field-input" min="1" placeholder="Ex: 31" required>
+            </div>
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalNovaReuniaoTipo">Tipo de Reunião *</label>
+              <select id="modalNovaReuniaoTipo" class="filtro-field-input" required>
+                <option value="ORDINARIA">Ordinária</option>
+                <option value="EXTRAORDINARIA">Extraordinária</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalNovaReuniaoData">Data *</label>
+              <input type="date" id="modalNovaReuniaoData" class="filtro-field-input" required>
+            </div>
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalNovaReuniaoHorario">Horário *</label>
+              <input type="time" id="modalNovaReuniaoHorario" class="filtro-field-input" required>
+            </div>
+          </div>
+
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalNovaReuniaoLocalLink">Local ou Link da Reunião</label>
+            <input type="text" id="modalNovaReuniaoLocalLink" class="filtro-field-input" placeholder="Ex: Sala de Reuniões 02 ou https://meet.google.com/xyz" maxlength="500">
+          </div>
+
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalNovaReuniaoPauta">Pauta / Deliberações</label>
+            <textarea id="modalNovaReuniaoPauta" class="filtro-field-input modal-textarea" rows="3" placeholder="Descreva os pontos principais de pauta a serem discutidos..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="btnCancelarNovaReuniao">Cancelar</button>
+          <button type="submit" class="btn-primary" id="btnSalvarNovaReuniao">Agendar Reunião</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Visualizar / Acessar Detalhes da Reunião -->
+  <div id="modalDetalhesReuniao" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detalheReuniaoTitulo">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-with-badge">
+          <h4 id="detalheReuniaoTitulo" class="modal-title">Reunião #0</h4>
+          <span id="detalheReuniaoStatusBadge" class="badge-text">AGENDADA</span>
+        </div>
+        <button type="button" class="btn-close-modal" id="btnFecharModalDetalhes" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="detalhes-info-grid">
+          <div class="detalhe-item">
+            <span class="detalhe-label">Colegiado:</span>
+            <span id="detalheReuniaoColegiado" class="detalhe-valor">-</span>
+          </div>
+          <div class="detalhe-item">
+            <span class="detalhe-label">Data e Horário:</span>
+            <span id="detalheReuniaoDataHora" class="detalhe-valor">-</span>
+          </div>
+          <div class="detalhe-item">
+            <span class="detalhe-label">Tipo:</span>
+            <span id="detalheReuniaoTipo" class="detalhe-valor">-</span>
+          </div>
+          <div class="detalhe-item">
+            <span class="detalhe-label">Local / Link:</span>
+            <span id="detalheReuniaoLocalLink" class="detalhe-valor">-</span>
+          </div>
+        </div>
+
+        <div class="detalhe-bloco">
+          <span class="detalhe-label">Pauta / Assuntos:</span>
+          <div id="detalheReuniaoPauta" class="modal-pauta-box">Nenhuma pauta registrada.</div>
+        </div>
+
+        <!-- Seção de Quórum / Documentos (quando houver presenças ou ata) -->
+        <div id="detalheReuniaoQuorumSection" class="detalhe-bloco hidden">
+          <span class="detalhe-label">Resumo de Quórum:</span>
+          <div class="modal-quorum-grid">
+            <div class="stat-mini-box">
+              <span class="stat-mini-label">Presentes</span>
+              <span id="detalheQuorumPresentes" class="stat-mini-valor">0</span>
+            </div>
+            <div class="stat-mini-box">
+              <span class="stat-mini-label">Faltas</span>
+              <span id="detalheQuorumFaltas" class="stat-mini-valor">0</span>
+            </div>
+            <div class="stat-mini-box">
+              <span class="stat-mini-label">Total Convocados</span>
+              <span id="detalheQuorumTotal" class="stat-mini-valor">0</span>
+            </div>
+          </div>
+          <div id="detalheReuniaoAnexos" class="detalhe-anexos-links"></div>
+        </div>
+      </div>
+      <div class="modal-footer modal-footer-space-between">
+        <button type="button" class="btn-danger" id="btnExcluirReuniaoDetalhes">Excluir Reunião</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn-secondary" id="btnFecharModalDetalhesRodape">Fechar</button>
+          <button type="button" class="btn-secondary" id="btnEditarReuniaoDetalhes">Editar</button>
+          <button type="button" class="btn-primary" id="btnLancarPresencasDetalhes">Lançar / Alterar Presenças</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Editar Reunião Existente -->
+  <div id="modalEditarReuniao" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tituloModalEditar">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h4 id="tituloModalEditar" class="modal-title">Editar Reunião</h4>
+        <button type="button" class="btn-close-modal" id="btnFecharModalEditar" aria-label="Fechar formulário">&times;</button>
+      </div>
+      <form id="formEditarReuniao">
+        <input type="hidden" id="modalEditarReuniaoId" value="">
+        <div class="modal-body">
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalEditarReuniaoColegiado">Colegiado *</label>
+            <select id="modalEditarReuniaoColegiado" class="filtro-field-input" required>
+              <option value="">Selecione o Colegiado...</option>
+            </select>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalEditarReuniaoNumero">Número da Reunião *</label>
+              <input type="number" id="modalEditarReuniaoNumero" class="filtro-field-input" min="1" required>
+            </div>
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalEditarReuniaoTipo">Tipo de Reunião *</label>
+              <select id="modalEditarReuniaoTipo" class="filtro-field-input" required>
+                <option value="ORDINARIA">Ordinária</option>
+                <option value="EXTRAORDINARIA">Extraordinária</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalEditarReuniaoData">Data *</label>
+              <input type="date" id="modalEditarReuniaoData" class="filtro-field-input" required>
+            </div>
+            <div class="filtro-form-group">
+              <label class="filtro-field-label" for="modalEditarReuniaoHorario">Horário *</label>
+              <input type="time" id="modalEditarReuniaoHorario" class="filtro-field-input" required>
+            </div>
+          </div>
+
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalEditarReuniaoStatus">Status da Reunião *</label>
+            <select id="modalEditarReuniaoStatus" class="filtro-field-input" required>
+              <option value="AGENDADA">Agendada</option>
+              <option value="CONCLUIDA">Concluída</option>
+              <option value="CANCELADA">Cancelada</option>
+            </select>
+          </div>
+
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalEditarReuniaoLocalLink">Local ou Link da Reunião</label>
+            <input type="text" id="modalEditarReuniaoLocalLink" class="filtro-field-input" maxlength="500">
+          </div>
+
+          <div class="filtro-form-group">
+            <label class="filtro-field-label" for="modalEditarReuniaoPauta">Pauta / Deliberações</label>
+            <textarea id="modalEditarReuniaoPauta" class="filtro-field-input modal-textarea" rows="3"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="btnCancelarEditarReuniao">Cancelar</button>
+          <button type="submit" class="btn-primary" id="btnSalvarEdicaoReuniao">Salvar Alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 4: Alterar Lista de Presença da Reunião -->
+  <div id="modalPresencasReuniao" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tituloModalPresencas">
+    <div class="modal-dialog modal-dialog-large">
+      <div class="modal-header">
+        <div class="modal-title-with-badge">
+          <h4 id="tituloModalPresencas" class="modal-title">Lista de Presença</h4>
+          <span id="badgeModalPresencasReuniaoInfo" class="badge-text badge-tag-status">Reunião #--</span>
+        </div>
+        <button type="button" class="btn-close-modal" id="btnFecharModalPresencas" aria-label="Fechar">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Subtítulo Informativo com Data e Colegiado -->
+        <div class="presencas-meta-banner">
+          <div class="presencas-meta-item">
+            <span class="presencas-meta-label">Colegiado:</span>
+            <strong id="modalPresencasColegiadoNome">-</strong>
+          </div>
+          <div class="presencas-meta-item">
+            <span class="presencas-meta-label">Data e Horário:</span>
+            <strong id="modalPresencasDataHora">-</strong>
+          </div>
+          <div class="presencas-meta-item">
+            <span class="presencas-meta-label">Status Atual:</span>
+            <span id="modalPresencasStatusAtual" class="badge-text badge-presente">CONCLUIDA</span>
+          </div>
+        </div>
+
+        <!-- Barra de Estatísticas em Tempo Real e Ações em Lote -->
+        <div class="presencas-toolbar-resumo">
+          <div class="presencas-stats-badges">
+            <div class="presenca-stat-badge stat-total">
+              <span class="stat-badge-label">Convocados:</span>
+              <strong id="statPresencasTotal">0</strong>
+            </div>
+            <div class="presenca-stat-badge stat-presente">
+              <span class="stat-badge-label">Presentes:</span>
+              <strong id="statPresencasPresentes">0</strong>
+            </div>
+            <div class="presenca-stat-badge stat-falta">
+              <span class="stat-badge-label">Faltas:</span>
+              <strong id="statPresencasFaltas">0</strong>
+            </div>
+            <div class="presenca-stat-badge stat-justificada">
+              <span class="stat-badge-label">Justificadas:</span>
+              <strong id="statPresencasJustificadas">0</strong>
+            </div>
+          </div>
+
+          <div class="presencas-lote-actions">
+            <button type="button" id="btnMarcarTodosPresentes" class="btn-secondary btn-mini-action" title="Marcar todos como Presente">
+              Todos Presentes
+            </button>
+            <button type="button" id="btnMarcarTodasFaltas" class="btn-secondary btn-mini-action" title="Marcar todos como Falta">
+              Todas Faltas
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabela de Chamada / Presenças Editável -->
+        <div class="table-responsive modal-table-scroll">
+          <table class="table-minimal">
+            <thead>
+              <tr>
+                <th class="th-servidor-docente">Docente / Membro</th>
+                <th class="th-siape-num">SIAPE</th>
+                <th class="th-status-col">Presença</th>
+                <th class="th-justificativa-col">Justificativa</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyModalPresencas">
+              <tr>
+                <td colspan="4" class="table-state-cell">Carregando lista de chamada...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelarPresencasReuniao">Cancelar</button>
+        <button type="submit" class="btn-primary" id="btnSalvarPresencasReuniao">Salvar Alterações de Presença</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- Modal 5: Modal de Autenticação (Login) -->
   <div id="modalLogin" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 9999; align-items: center; justify-content: center;">
     <div style="background: var(--bg-surface); padding: 2rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); width: 90%; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
       <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem; color: var(--primary-blue);">Acesso ao SPD</h3>
@@ -466,13 +1004,11 @@
     </div>
   </div>
 
-  </main>
-
   <!-- Rodapé Minimalista -->
   <footer class="app-footer">
     <p>SPD &bull; Sistema de Presença Docente &bull; UFPB</p>
   </footer>
 
-  <script src="js/app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

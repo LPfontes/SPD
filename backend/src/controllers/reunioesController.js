@@ -7,7 +7,10 @@ export const reunioesController = {
    * Cria/Agenda uma nova reunião de colegiado
    */
   async create(req, res) {
-    const { data, horario, numero, tipo, status, pauta, local_link, colegiado_id } = req.body;
+    const { 
+      data, horario, numero, tipo, status, pauta, local_link, colegiado_id, 
+      folha_frequencia_url, ata_url, ata_conteudo, imagem_url, imagem_ata_url 
+    } = req.body;
 
     if (!data || !horario || numero === undefined || !colegiado_id) {
       return res.status(400).json({
@@ -21,15 +24,30 @@ export const reunioesController = {
         return res.status(400).json({ error: 'Colegiado informado não encontrado.' });
       }
 
+      // Normaliza data de DD/MM/AAAA para YYYY-MM-DD se necessário
+      let dataFormatada = data.toString().trim();
+      const matchBr = dataFormatada.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (matchBr) {
+        const [, dia, mes, ano] = matchBr;
+        dataFormatada = `${ano}-${mes.padStart(2, '0')}-${dia.padStart(2, '0')}`;
+      }
+
       const tipoReuniao = tipo || 'ORDINARIA';
       const statusReuniao = status || 'AGENDADA';
+      const folhaFrequencia = folha_frequencia_url || imagem_ata_url || imagem_url || null;
+      const ataArquivo = ata_url || null;
+      const ataTexto = ata_conteudo || null;
 
       const result = await pool.query(
         `INSERT INTO reuniao (
-           data, horario, numero, tipo, status, pauta, local_link, colegiado_id
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           data, horario, numero, tipo, status, pauta, local_link, colegiado_id, 
+           folha_frequencia_url, ata_url, ata_conteudo, imagem_ata_url
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING *`,
-        [data, horario, numero, tipoReuniao, statusReuniao, pauta || null, local_link || null, colegiado_id]
+        [
+          dataFormatada, horario, numero, tipoReuniao, statusReuniao, pauta || null, local_link || null, colegiado_id, 
+          folhaFrequencia, ataArquivo, ataTexto, folhaFrequencia
+        ]
       );
 
       return res.status(201).json(result.rows[0]);
@@ -59,6 +77,34 @@ export const reunioesController = {
           r.local_link, 
           r.colegiado_id, 
           c.nome AS colegiado_nome,
+          COALESCE(r.folha_frequencia_url, r.imagem_ata_url) AS folha_frequencia_url,
+          r.ata_url,
+          r.ata_conteudo,
+          COALESCE(r.folha_frequencia_url, r.imagem_ata_url) AS imagem_ata_url,
+          (
+            SELECT COUNT(*)::int 
+            FROM presenca p 
+            WHERE p.reuniao_id = r.id AND p.status = 'PRESENTE'
+          ) AS total_presentes,
+          GREATEST(
+            (SELECT COUNT(*)::int FROM presenca p WHERE p.reuniao_id = r.id),
+            (SELECT COUNT(*)::int FROM docente d WHERE d.colegiado_id = r.colegiado_id)
+          ) AS total_convocados,
+          (
+            SELECT COUNT(*)::int 
+            FROM presenca p 
+            WHERE p.reuniao_id = r.id AND p.status = 'FALTA'
+          ) AS total_faltas,
+          (
+            SELECT COUNT(*)::int 
+            FROM presenca p 
+            WHERE p.reuniao_id = r.id AND p.status = 'JUSTIFICADA'
+          ) AS total_justificadas,
+          (
+            SELECT COUNT(*)::int 
+            FROM docente d 
+            WHERE d.colegiado_id = r.colegiado_id
+          ) AS total_docentes_colegiado,
           r.created_at, 
           r.updated_at
         FROM reuniao r
@@ -116,6 +162,10 @@ export const reunioesController = {
            r.local_link, 
            r.colegiado_id, 
            c.nome AS colegiado_nome,
+           COALESCE(r.folha_frequencia_url, r.imagem_ata_url) AS folha_frequencia_url,
+           r.ata_url,
+           r.ata_conteudo,
+           COALESCE(r.folha_frequencia_url, r.imagem_ata_url) AS imagem_ata_url,
            r.created_at, 
            r.updated_at
          FROM reuniao r
@@ -130,7 +180,7 @@ export const reunioesController = {
 
       const reuniao = reuniaoRes.rows[0];
 
-      // Busca as presenças registradas
+      // Busca as presenças registradas da reunião
       const presencasRes = await pool.query(
         `SELECT 
            p.id, 
@@ -149,16 +199,29 @@ export const reunioesController = {
 
       const presencas = presencasRes.rows;
 
+      // Busca a quantidade de docentes membros do colegiado
+      const docentesColRes = await pool.query(
+        'SELECT COUNT(*)::int AS total FROM docente WHERE colegiado_id = $1',
+        [reuniao.colegiado_id]
+      );
+      const totalDocentesColegiado = docentesColRes.rows[0]?.total || 0;
+      const totalConvocados = Math.max(presencas.length, totalDocentesColegiado);
+      const presentesCount = presencas.filter((p) => p.status === 'PRESENTE').length;
+
       // Calcula o quórum
       const quorum = {
-        total: presencas.length,
-        presentes: presencas.filter((p) => p.status === 'PRESENTE').length,
+        total: totalConvocados,
+        total_convocados: totalConvocados,
+        total_docentes_colegiado: totalDocentesColegiado,
+        presentes: presentesCount,
         faltas: presencas.filter((p) => p.status === 'FALTA').length,
         justificadas: presencas.filter((p) => p.status === 'JUSTIFICADA').length,
       };
 
       return res.status(200).json({
         ...reuniao,
+        total_presentes: presentesCount,
+        total_convocados: totalConvocados,
         quorum,
         presencas,
       });
@@ -195,32 +258,61 @@ export const reunioesController = {
         return res.status(404).json({ error: 'Reunião não encontrada.' });
       }
 
-      // Passo 1: Atualiza status da reunião para CONCLUIDA
+      // Passo 1: Atualiza status da reunião para CONCLUIDA e opcionalmente vincula a folha de frequência e a ata
+      const folhaFrequencia = req.body.folha_frequencia_url || req.body.imagem_ata_url || req.body.imagem_url || null;
+      const ataUrl = req.body.ata_url || null;
+      const ataConteudo = req.body.ata_conteudo || null;
+
       await client.query(
         `UPDATE reuniao 
-         SET status = 'CONCLUIDA', updated_at = CURRENT_TIMESTAMP 
+         SET status = 'CONCLUIDA', 
+             folha_frequencia_url = COALESCE($2, reuniao.folha_frequencia_url),
+             imagem_ata_url = COALESCE($2, reuniao.imagem_ata_url),
+             ata_url = COALESCE($3, reuniao.ata_url),
+             ata_conteudo = COALESCE($4, reuniao.ata_conteudo),
+             updated_at = CURRENT_TIMESTAMP 
          WHERE id = $1`,
-        [reuniaoId]
+        [reuniaoId, folhaFrequencia, ataUrl, ataConteudo]
       );
 
-      // Passo 2: Inserção em lote/upsert das presenças
+      // Passo 2: Inserção em lote/upsert e sincronização das presenças da reunião
       const docentesAfetados = new Set();
 
+      // Identifica docentes que já tinham presença registrada antes
+      const docentesAnterioresRes = await client.query(
+        'SELECT DISTINCT docente_id FROM presenca WHERE reuniao_id = $1',
+        [reuniaoId]
+      );
+      docentesAnterioresRes.rows.forEach((r) => docentesAfetados.add(r.docente_id));
+
+      const docentesNoPayload = [];
       for (const p of presencas) {
         if (!p.docente_id || !p.status) continue;
 
-        docentesAfetados.add(p.docente_id);
+        const docId = Number(p.docente_id);
+        docentesAfetados.add(docId);
+        docentesNoPayload.push(docId);
 
         await client.query(
           `INSERT INTO presenca (docente_id, reuniao_id, status, justificativa)
            VALUES ($1, $2, $3, $4)
            ON CONFLICT (docente_id, reuniao_id)
-           DO UPDATE SET status = EXCLUDED.status, justificativa = EXCLUDED.justificativa`,
-          [p.docente_id, reuniaoId, p.status, p.justificativa || null]
+           DO UPDATE SET 
+             status = EXCLUDED.status, 
+             justificativa = EXCLUDED.justificativa`,
+          [docId, reuniaoId, p.status, p.justificativa || null]
         );
       }
 
-      // Passo 3: Recálculo dos índices para cada docente participante
+      // Se foi enviada uma lista e houve exclusão de docentes que estavam antes, remove da reunião
+      if (docentesNoPayload.length > 0) {
+        await client.query(
+          `DELETE FROM presenca WHERE reuniao_id = $1 AND docente_id != ALL($2::int[])`,
+          [reuniaoId, docentesNoPayload]
+        );
+      }
+
+      // Passo 3: Recálculo dos índices para cada docente participante (atualizados ou removidos)
       for (const docenteId of docentesAfetados) {
         await recalcularIndiceDocente(client, docenteId);
       }

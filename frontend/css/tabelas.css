@@ -1,0 +1,262 @@
+/* ==========================================================================
+   SPD - TABELAS MINIMALISTAS, BADGES E AÇÕES DE TABELA
+   ========================================================================== */
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.table-minimal {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.85rem;
+}
+
+.table-minimal th {
+  background-color: var(--bg-surface-alt);
+  color: var(--text-muted);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 2px solid var(--border-color);
+}
+
+.table-minimal td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-main);
+}
+
+.table-minimal tr:hover td {
+  background-color: var(--bg-surface-alt);
+}
+
+/* Badges Textuais de Assiduidade e Status */
+.badge-text,
+.badge-presente,
+.badge-falta,
+.badge-justificada,
+.badge-risco {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+}
+
+.badge-presente {
+  background-color: var(--badge-presente-bg);
+  color: var(--badge-presente-text);
+  border-color: var(--badge-presente-border);
+}
+
+.badge-falta {
+  background-color: var(--badge-falta-bg);
+  color: var(--badge-falta-text);
+  border-color: var(--badge-falta-border);
+}
+
+.badge-justificada {
+  background-color: var(--badge-justificada-bg);
+  color: var(--badge-justificada-text);
+  border-color: var(--badge-justificada-border);
+}
+
+.badge-risco {
+  background-color: var(--badge-risco-bg);
+  color: var(--badge-risco-text);
+  border-color: var(--badge-risco-border);
+}
+
+/* Inputs e Selects Editáveis dentro de Tabelas */
+.table-input-cell {
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+}
+
+.table-input-cell:focus {
+  outline: none;
+  border-color: var(--primary-blue);
+  box-shadow: 0 0 0 2px rgba(27, 54, 93, 0.15);
+}
+
+[data-theme="dark"] .table-input-cell:focus {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.25);
+}
+
+.table-input-mono {
+  font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 1rem;
+}
+
+/* Mensagens de Tabela Vazia / Carregando */
+.table-state-cell {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 1rem;
+}
+
+.table-error-cell {
+  text-align: center;
+  color: var(--accent-amber);
+  padding: 1.5rem;
+  font-weight: 600;
+}
+
+/* Ações de Linha da Tabela */
+.table-actions-cell {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btn-table-action {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 0.65rem;
+  font-family: inherit;
+  font-size: 0.775rem;
+  font-weight: 600;
+  line-height: 26px;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  white-space: nowrap;
+  vertical-align: middle;
+  margin: 0;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.btn-table-action:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+
+.btn-table-action.btn-table-presencas,
+.btn-table-action.btn-table-edit {
+  background-color: transparent;
+  border: 1px solid var(--primary-blue);
+  color: var(--primary-blue);
+}
+
+.btn-table-action.btn-table-presencas:hover,
+.btn-table-action.btn-table-edit:hover {
+  background-color: var(--primary-blue);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .btn-table-action.btn-table-presencas,
+[data-theme="dark"] .btn-table-action.btn-table-edit {
+  border-color: #93c5fd;
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .btn-table-action.btn-table-presencas:hover,
+[data-theme="dark"] .btn-table-action.btn-table-edit:hover {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+
+.btn-table-action.btn-table-imagem,
+.btn-table-action.btn-table-doc {
+  background-color: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+}
+
+.btn-table-action.btn-table-imagem:hover,
+.btn-table-action.btn-table-doc:hover {
+  background-color: var(--bg-surface-alt);
+  border-color: var(--primary-blue);
+  color: var(--primary-blue);
+}
+
+[data-theme="dark"] .btn-table-action.btn-table-imagem,
+[data-theme="dark"] .btn-table-action.btn-table-doc {
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .btn-table-action.btn-table-imagem:hover,
+[data-theme="dark"] .btn-table-action.btn-table-doc:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: #93c5fd;
+  color: #93c5fd;
+}
+
+.btn-table-delete {
+  background-color: transparent;
+  border: 1px solid var(--accent-red);
+  color: var(--accent-red);
+}
+
+.btn-table-delete:hover {
+  background-color: var(--accent-red);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .btn-table-delete {
+  border-color: #f87171;
+  color: #f87171;
+}
+
+[data-theme="dark"] .btn-table-delete:hover {
+  background-color: #ef4444;
+  color: #ffffff;
+}
+
+.btn-mini-action {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+/* Checkboxes de Seleção em Lote */
+.th-checkbox-col,
+.td-checkbox-col {
+  width: 42px;
+  text-align: center;
+  padding-left: 0.5rem !important;
+  padding-right: 0.5rem !important;
+}
+
+.checkbox-massa-header,
+.check-docente-gestao {
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary-blue);
+  vertical-align: middle;
+}
+
+tr.row-selected {
+  background-color: rgba(37, 99, 235, 0.08) !important;
+}
+
+[data-theme="dark"] tr.row-selected {
+  background-color: rgba(59, 130, 246, 0.18) !important;
+}

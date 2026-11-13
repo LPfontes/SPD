@@ -14,7 +14,16 @@ describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)',
     await initDatabase();
   });
 
+  it('deve estar conectado exclusivamente ao banco de dados spd_test', async () => {
+    const res = await pool.query('SELECT current_database() AS db;');
+    expect(res.rows[0].db).toBe('spd_test');
+  });
+
   afterAll(async () => {
+    await pool.query('DELETE FROM presenca;');
+    await pool.query('DELETE FROM reuniao;');
+    await pool.query('DELETE FROM docente;');
+    await pool.query('DELETE FROM colegiado;');
     await closeDatabase();
   });
 
@@ -128,6 +137,22 @@ describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)',
       expect(response.body.length).toBe(1);
       expect(response.body[0].docente_id).toBe(docInfracaoId);
       expect(response.body[0].atingiu_tres_faltas_historico).toBe(true);
+    });
+
+    it('deve permitir filtrar índices por período (data_inicio e data_fim em ISO ou DD/MM/AAAA)', async () => {
+      const response = await request(app).get(
+        '/api/indices?data_inicio=01/03/2026&data_fim=31/03/2026'
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.body.length).toBe(2);
+
+      const risco = response.body.find((d) => d.docente_id === docRiscoId);
+      expect(risco).toBeDefined();
+      expect(risco.total_convocacoes).toBe(1);
+      expect(risco.total_faltas).toBe(1);
+      expect(risco.faltas_consecutivas).toBe(1);
+      expect(risco.em_situacao_risco).toBe(false);
     });
   });
 

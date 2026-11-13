@@ -30,6 +30,10 @@ describe('CRUD de Docentes (US1)', () => {
   });
 
   afterAll(async () => {
+    await pool.query('DELETE FROM presenca;');
+    await pool.query('DELETE FROM reuniao;');
+    await pool.query('DELETE FROM docente;');
+    await pool.query('DELETE FROM colegiado;');
     await closeDatabase();
   });
 
@@ -91,25 +95,25 @@ describe('CRUD de Docentes (US1)', () => {
       expect(Number(resIndice.rows[0].taxa_assiduidade_geral)).toBe(0);
     });
 
-    it('deve falhar com 400 se campos obrigatórios estiverem ausentes', async () => {
+    it('deve falhar com 400 se o nome estiver ausente', async () => {
       // Sem nome
       const semNome = await request(app)
         .post('/api/docentes')
         .send({ siape: '7654321', colegiado_id: colegiadoId });
       expect(semNome.status).toBe(400);
       expect(semNome.body).toHaveProperty('error');
+    });
 
-      // Sem SIAPE
-      const semSiape = await request(app)
+    it('deve permitir cadastro sem valor (null) para SIAPE e colegiado caso não informados', async () => {
+      const response = await request(app)
         .post('/api/docentes')
-        .send({ nome: 'Prof. Ada Lovelace', colegiado_id: colegiadoId });
-      expect(semSiape.status).toBe(400);
+        .send({ nome: 'Prof. Sem Siape e Colegiado' });
 
-      // Sem colegiado_id
-      const semColegiado = await request(app)
-        .post('/api/docentes')
-        .send({ nome: 'Prof. Ada Lovelace', siape: '7654321' });
-      expect(semColegiado.status).toBe(400);
+      expect(response.status).toBe(201);
+      expect(response.body).toHaveProperty('id');
+      expect(response.body.nome).toBe('Prof. Sem Siape e Colegiado');
+      expect(response.body.siape).toBeNull();
+      expect(response.body.colegiado_id).toBeNull();
     });
 
     it('deve rejeitar cadastro com SIAPE duplicado com status 409 (Conflict)', async () => {
@@ -366,6 +370,91 @@ describe('CRUD de Docentes (US1)', () => {
     it('deve retornar 404 ao tentar excluir docente inexistente', async () => {
       const response = await request(app).delete('/api/docentes/999999');
       expect(response.status).toBe(404);
+    });
+  });
+
+  describe('Operações em Massa de Docentes (/api/docentes/em-massa)', () => {
+    it('deve atualizar o colegiado de múltiplos docentes em massa com sucesso', async () => {
+      const d1 = await request(app).post('/api/docentes').send({
+        nome: 'Docente Massa 1',
+        siape: '9991111',
+        colegiado_id: colegiadoId,
+      });
+      const d2 = await request(app).post('/api/docentes').send({
+        nome: 'Docente Massa 2',
+        siape: '9992222',
+        colegiado_id: colegiadoId,
+      });
+
+      const response = await request(app)
+        .patch('/api/docentes/em-massa/colegiado')
+        .send({
+          ids: [d1.body.id, d2.body.id],
+          colegiado_id: colegiadoSecundarioId,
+        });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toHaveProperty('total', 2);
+
+      // Confirma no banco que ambos foram atualizados para o colegiado secundário
+      const check = await pool.query(
+        'SELECT id, colegiado_id FROM docente WHERE id IN ($1, $2)',
+        [d1.body.id, d2.body.id]
+      );
+      expect(check.rows).toHaveLength(2);
+      expect(check.rows[0].colegiado_id).toBe(colegiadoSecundarioId);
+      expect(check.rows[1].colegiado_id).toBe(colegiadoSecundarioId);
+    });
+
+    it('deve desvincular o colegiado (definir como null) em massa', async () => {
+      const d1 = await request(app).post('/api/docentes').send({
+        nome: 'Docente Sem Colegiado 1',
+        siape: '9993333',
+        colegiado_id: colegiadoId,
+      });
+
+      const response = await request(app)
+        .patch('/api/docentes/em-massa/colegiado')
+        .send({
+          ids: [d1.body.id],
+          colegiado_id: null,
+        });
+
+      expect(response.status).toBe(200);
+      const check = await pool.query('SELECT colegiado_id FROM docente WHERE id = $1', [d1.body.id]);
+      expect(check.rows[0].colegiado_id).toBeNull();
+    });
+
+    it('deve rejeitar atualização em massa sem lista de IDs', async () => {
+      const response = await request(app)
+        .patch('/api/docentes/em-massa/colegiado')
+        .send({ ids: [], colegiado_id: colegiadoId });
+
+      expect(response.status).toBe(400);
+    });
+
+    it('deve excluir múltiplos docentes em massa com sucesso', async () => {
+      const d1 = await request(app).post('/api/docentes').send({
+        nome: 'Docente Para Excluir 1',
+        siape: '8881111',
+      });
+      const d2 = await request(app).post('/api/docentes').send({
+        nome: 'Docente Para Excluir 2',
+        siape: '8882222',
+      });
+
+      const response = await request(app)
+        .post('/api/docentes/em-massa/excluir')
+        .send({ ids: [d1.body.id, d2.body.id] });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toHaveProperty('total', 2);
+
+      const check = await pool.query(
+        'SELECT id FROM docente WHERE id IN ($1, $2)',
+        [d1.body.id, d2.body.id]
+      );
+      expect(check.rows).toHaveLength(0);
     });
   });
 });

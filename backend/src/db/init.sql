@@ -9,11 +9,19 @@ CREATE TABLE IF NOT EXISTS colegiado (
 CREATE TABLE IF NOT EXISTS docente (
     id SERIAL PRIMARY KEY,
     nome VARCHAR(255) NOT NULL,
-    siape VARCHAR(50) NOT NULL UNIQUE,
-    colegiado_id INTEGER NOT NULL REFERENCES colegiado(id) ON DELETE RESTRICT,
+    siape VARCHAR(50) UNIQUE DEFAULT NULL,
+    colegiado_id INTEGER REFERENCES colegiado(id) ON DELETE SET NULL DEFAULT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Permite siape e colegiado_id sem valor caso não sejam informados na criação
+DO $$ BEGIN
+    ALTER TABLE docente ALTER COLUMN siape DROP NOT NULL;
+    ALTER TABLE docente ALTER COLUMN colegiado_id DROP NOT NULL;
+EXCEPTION
+    WHEN undefined_column OR undefined_table THEN null;
+END $$;
 
 DO $$ BEGIN
     CREATE TYPE reuniao_tipo AS ENUM ('ORDINARIA', 'EXTRAORDINARIA');
@@ -57,6 +65,20 @@ CREATE TABLE IF NOT EXISTS presenca (
     CONSTRAINT uq_docente_reuniao UNIQUE(docente_id, reuniao_id)
 );
 
+DO $$ BEGIN
+    -- A presença pertence à reunião, portanto a imagem da folha escaneada fica na reunião
+    ALTER TABLE presenca DROP COLUMN IF EXISTS imagem_url;
+    ALTER TABLE presenca DROP COLUMN IF EXISTS comprovante_url;
+
+    -- Campos da Reunião: Folha de Frequência (Presença) vs Ata da Reunião (Deliberações)
+    ALTER TABLE reuniao ADD COLUMN IF NOT EXISTS folha_frequencia_url VARCHAR(500);
+    ALTER TABLE reuniao ADD COLUMN IF NOT EXISTS imagem_ata_url VARCHAR(500);
+    ALTER TABLE reuniao ADD COLUMN IF NOT EXISTS ata_url VARCHAR(500);
+    ALTER TABLE reuniao ADD COLUMN IF NOT EXISTS ata_conteudo TEXT;
+EXCEPTION
+    WHEN undefined_column THEN null;
+END $$;
+
 CREATE TABLE IF NOT EXISTS indice_faltas_docente (
     docente_id INTEGER PRIMARY KEY REFERENCES docente(id) ON DELETE CASCADE,
     total_reunioes_convocadas INTEGER NOT NULL DEFAULT 0,
@@ -94,9 +116,3 @@ CREATE TABLE IF NOT EXISTS usuario (
 
 CREATE INDEX IF NOT EXISTS idx_usuario_email ON usuario(email);
 CREATE INDEX IF NOT EXISTS idx_usuario_docente_id ON usuario(docente_id);
-
--- Colegiados padrão para testes e demonstração inicial
-INSERT INTO colegiado (nome) VALUES 
-    ('Colegiado de Engenharia de Software'),
-    ('Colegiado de Ciência da Computação')
-ON CONFLICT (nome) DO NOTHING;

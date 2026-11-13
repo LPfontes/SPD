@@ -1,0 +1,99 @@
+/* ==========================================================================
+   SPD - BASE, IDENTIDADE VISUAL E RESET GLOBAL
+   Diretrizes de Estilo: Minimalista, Sem Ícones, Sólido (Zero Glassmorphism)
+   Cores: #284977 (Azul), #D0E0F7 (Azul Claro), #ff9900 (Destaque/Alerta)
+   ========================================================================== */
+
+:root {
+  /* Cores da Identidade Visual */
+  --primary-blue: #284977;
+  --primary-blue-hover: #1e365b;
+  --accent-light-blue: #D0E0F7;
+  --accent-amber: #ff9900;
+  --accent-amber-hover: #e08700;
+  --accent-red: #ff3333;
+  --accent-red-hover: #e60000;
+
+  /* Modo Claro (White Mode) */
+  --bg-page: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #f1f5f9;
+  --border-color: #cbd5e1;
+  --border-dark: #94a3b8;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --text-white: #ffffff;
+
+  /* Badges de Status (Sem Ícones, Textuais) */
+  --badge-presente-bg: #e2fbe8;
+  --badge-presente-text: #166534;
+  --badge-presente-border: #86efac;
+
+  --badge-falta-bg: #fee2e2;
+  --badge-falta-text: #991b1b;
+  --badge-falta-border: #fca5a5;
+
+  --badge-justificada-bg: #fffbeb;
+  --badge-justificada-text: #b45309;
+  --badge-justificada-border: #fcd34d;
+
+  --badge-risco-bg: #fff7ed;
+  --badge-risco-text: #c2410c;
+  --badge-risco-border: #ff9900;
+
+  /* Tipografia e Espaçamentos */
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --container-max-width: 1200px;
+}
+
+[data-theme="dark"] {
+  /* Modo Escuro (Dark Mode) */
+  --bg-page: #0a0e17;
+  --bg-surface: #121826;
+  --bg-surface-alt: #1a2234;
+  --border-color: #26334a;
+  --border-dark: #3b4c6b;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --text-white: #ffffff;
+
+  --primary-blue: #3b639b;
+  --primary-blue-hover: #4c77b5;
+  --accent-light-blue: #1c2b42;
+
+  --badge-presente-bg: #064e3b;
+  --badge-presente-text: #86efac;
+  --badge-presente-border: #059669;
+
+  --badge-falta-bg: #7f1d1d;
+  --badge-falta-text: #fca5a5;
+  --badge-falta-border: #b91c1c;
+
+  --badge-justificada-bg: #78350f;
+  --badge-justificada-text: #fde68a;
+  --badge-justificada-border: #d97706;
+
+  --badge-risco-bg: #431407;
+  --badge-risco-text: #fdba74;
+  --badge-risco-border: #ff9900;
+}
+
+/* Reset Global */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  line-height: 1.5;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}

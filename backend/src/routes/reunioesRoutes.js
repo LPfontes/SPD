@@ -15,12 +15,14 @@ router.get('/:id', reunioesController.getById);
 // Rotas de escrita, gestão e OCR: Restritas a Administradores
 router.post('/ocr-frequencia', autorizar(['ADMIN']), uploadMiddleware, ocrController.processarFrequencia);
 router.post('/ocr-texto', autorizar(['ADMIN']), ocrController.processarTextoBruto);
+router.post('/upload-imagem', autorizar(['ADMIN']), uploadMiddleware, ocrController.uploadImagem);
 
 router.post('/', autorizar(['ADMIN']), reunioesController.create);
 router.put('/:id', autorizar(['ADMIN']), reunioesController.update);
 router.delete('/:id', autorizar(['ADMIN']), reunioesController.remove);
 
-// Lançamento e finalização de presenças da reunião
+// Lançamento, alteração e finalização de presenças da reunião
 router.post('/:id/presencas', autorizar(['ADMIN']), reunioesController.registrarPresencas);
+router.put('/:id/presencas', autorizar(['ADMIN']), reunioesController.registrarPresencas);
 
 export default router;
