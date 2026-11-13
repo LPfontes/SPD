@@ -5,21 +5,25 @@ import { JWT_SECRET } from '../middlewares/authMiddleware.js';
 
 export const authController = {
   /**
-   * Realiza login no sistema (Admin ou Visitante)
+   * Realiza login no sistema (Admin ou Visitante) via E-mail ou SIAPE
    */
   async login(req, res) {
     try {
-      const { email, senha } = req.body;
+      const { email, login, siape, senha } = req.body;
+      const identificador = (email || login || siape || '').toString().trim().toLowerCase();
 
-      if (!email || !senha) {
-        return res.status(400).json({ error: 'Email e senha são obrigatórios' });
+      if (!identificador || !senha) {
+        return res.status(400).json({ error: 'E-mail/SIAPE e senha são obrigatórios' });
       }
 
       const result = await pool.query(
-        `SELECT id, nome, email, senha_hash, role, docente_id, ativo 
-         FROM usuario 
-         WHERE email = $1`,
-        [email.trim().toLowerCase()]
+        `SELECT u.id, u.nome, u.email, u.senha_hash, u.role, u.docente_id, u.ativo,
+                d.siape AS docente_siape
+         FROM usuario u
+         LEFT JOIN docente d ON u.docente_id = d.id
+         WHERE LOWER(u.email) = $1 OR LOWER(d.siape) = $1
+         LIMIT 1`,
+        [identificador]
       );
 
       if (result.rows.length === 0) {
@@ -42,7 +46,8 @@ export const authController = {
         nome: usuario.nome,
         email: usuario.email,
         role: usuario.role,
-        docente_id: usuario.docente_id
+        docente_id: usuario.docente_id,
+        siape: usuario.docente_siape || null
       };
 
       const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '8h' });

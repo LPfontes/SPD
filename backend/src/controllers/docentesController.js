@@ -1,5 +1,92 @@
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 import pool from '../db/index.js';
 import { recalcularIndiceDocente } from '../services/indicesService.js';
+
+function gerarSenhaAleatoria() {
+  return crypto.randomBytes(6).toString('base64url');
+}
+
+async function criarOuAtualizarUsuarioDocente(client, { docenteId, nome, email, senha, role, ativo, apenasSeNaoExistir = false }) {
+  const existenteRes = await client.query(
+    'SELECT id, nome, email, role, docente_id, ativo FROM usuario WHERE docente_id = $1 LIMIT 1',
+    [docenteId]
+  );
+
+  if (existenteRes.rows.length > 0 && apenasSeNaoExistir) {
+    return { usuario: existenteRes.rows[0], senha_provisoria: null };
+  }
+
+  const emailInformado = email !== undefined;
+  const emailFinal = emailInformado
+    ? (email && String(email).trim() ? String(email).trim().toLowerCase() : null)
+    : undefined;
+
+  if (emailFinal) {
+    const conflito = await client.query(
+      'SELECT id FROM usuario WHERE LOWER(email) = $1 AND (docente_id IS NULL OR docente_id <> $2)',
+      [emailFinal, docenteId]
+    );
+    if (conflito.rows.length > 0) {
+      const err = new Error('Este endereço de e-mail já está em uso por outro usuário.');
+      err.status = 409;
+      throw err;
+    }
+  }
+
+  const roleFinal = role && ['ADMIN', 'VISITANTE'].includes(role) ? role : 'VISITANTE';
+  const ativoFinal = ativo !== undefined ? Boolean(ativo) : true;
+
+  if (existenteRes.rows.length === 0) {
+    const senhaFinal = senha && String(senha).trim() ? String(senha).trim() : gerarSenhaAleatoria();
+    const senhaHash = await bcrypt.hash(senhaFinal, 10);
+
+    const ins = await client.query(
+      `INSERT INTO usuario (nome, email, senha_hash, role, docente_id, ativo)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, nome, email, role, docente_id, ativo, created_at`,
+      [nome.trim(), emailFinal ?? null, senhaHash, roleFinal, docenteId, ativoFinal]
+    );
+
+    return {
+      usuario: ins.rows[0],
+      senha_provisoria: senha && String(senha).trim() ? null : senhaFinal,
+    };
+  }
+
+  const atual = existenteRes.rows[0];
+  const fields = ['nome = $1', 'updated_at = CURRENT_TIMESTAMP'];
+  const values = [nome.trim()];
+  let idx = 2;
+
+  if (emailInformado) {
+    fields.push(`email = $${idx++}`);
+    values.push(emailFinal);
+  }
+  if (role !== undefined && ['ADMIN', 'VISITANTE'].includes(role)) {
+    fields.push(`role = $${idx++}`);
+    values.push(role);
+  }
+  if (ativo !== undefined) {
+    fields.push(`ativo = $${idx++}`);
+    values.push(Boolean(ativo));
+  }
+  if (senha && String(senha).trim()) {
+    const senhaHash = await bcrypt.hash(String(senha).trim(), 10);
+    fields.push(`senha_hash = $${idx++}`);
+    values.push(senhaHash);
+  }
+
+  values.push(atual.id);
+  const upd = await client.query(
+    `UPDATE usuario SET ${fields.join(', ')}
+     WHERE id = $${idx}
+     RETURNING id, nome, email, role, docente_id, ativo, updated_at`,
+    values
+  );
+
+  return { usuario: upd.rows[0], senha_provisoria: null };
+}
 
 export const docentesController = {
   /**
@@ -7,7 +94,7 @@ export const docentesController = {
    * Cadastra um novo docente e inicializa seu índice de faltas
    */
   async create(req, res) {
-    const { nome, siape, colegiado_id, novo_colegiado_nome, colegiado_nome } = req.body;
+    const { nome, siape, colegiado_id, novo_colegiado_nome, colegiado_nome, email, senha, role, ativo } = req.body;
 
     const client = await pool.connect();
     try {
@@ -82,10 +169,31 @@ export const docentesController = {
         [novoDocente.id]
       );
 
+      // Cria automaticamente o usuário VISITANTE vinculado ao docente (senha aleatória se não informada, email opcional)
+      const { usuario, senha_provisoria } = await criarOuAtualizarUsuarioDocente(client, {
+        docenteId: novoDocente.id,
+        nome: novoDocente.nome,
+        email,
+        senha,
+        role: role || 'VISITANTE',
+        ativo: ativo !== undefined ? ativo : true,
+      });
+
       await client.query('COMMIT');
-      return res.status(201).json(novoDocente);
+      return res.status(201).json({
+        ...novoDocente,
+        usuario_id: usuario.id,
+        usuario_email: usuario.email,
+        usuario_role: usuario.role,
+        usuario_ativo: usuario.ativo,
+        usuario,
+        senha_provisoria,
+      });
     } catch (err) {
       await client.query('ROLLBACK');
+      if (err.status === 409) {
+        return res.status(409).json({ error: err.message });
+      }
       console.error('Erro ao cadastrar docente:', err);
       return res.status(500).json({ error: 'Erro interno ao cadastrar docente.' });
     } finally {
@@ -108,10 +216,15 @@ export const docentesController = {
           d.siape, 
           d.colegiado_id, 
           c.nome AS colegiado_nome,
+          u.id AS usuario_id,
+          u.email AS usuario_email,
+          u.role AS usuario_role,
+          u.ativo AS usuario_ativo,
           d.created_at, 
           d.updated_at
         FROM docente d
         LEFT JOIN colegiado c ON d.colegiado_id = c.id
+        LEFT JOIN usuario u ON u.docente_id = d.id
         WHERE 1=1
       `;
       const params = [];
@@ -156,10 +269,15 @@ export const docentesController = {
            d.siape, 
            d.colegiado_id, 
            c.nome AS colegiado_nome,
+           u.id AS usuario_id,
+           u.email AS usuario_email,
+           u.role AS usuario_role,
+           u.ativo AS usuario_ativo,
            d.created_at, 
            d.updated_at
          FROM docente d
          LEFT JOIN colegiado c ON d.colegiado_id = c.id
+         LEFT JOIN usuario u ON u.docente_id = d.id
          WHERE d.id = $1`,
         [docenteId]
       );
@@ -187,12 +305,30 @@ export const docentesController = {
       return res.status(400).json({ error: 'ID do docente deve ser um número válido.' });
     }
 
-    const { nome, siape, colegiado_id, novo_colegiado_nome, colegiado_nome } = req.body;
+    const {
+      nome,
+      siape,
+      colegiado_id,
+      novo_colegiado_nome,
+      colegiado_nome,
+      email,
+      senha,
+      role,
+      ativo,
+      usuario_email,
+      usuario_senha,
+      usuario_role,
+      usuario_ativo,
+    } = req.body;
 
+    const client = await pool.connect();
     try {
+      await client.query('BEGIN');
+
       // Verifica se o docente existe
-      const checkDoc = await pool.query('SELECT * FROM docente WHERE id = $1', [docenteId]);
+      const checkDoc = await client.query('SELECT * FROM docente WHERE id = $1', [docenteId]);
       if (checkDoc.rows.length === 0) {
+        await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Docente não encontrado.' });
       }
       const docenteAtual = checkDoc.rows[0];
@@ -200,53 +336,89 @@ export const docentesController = {
       let finalColegiadoId = colegiado_id;
       const nomeColegiadoInformado = (novo_colegiado_nome || colegiado_nome)?.toString().trim();
       if (!finalColegiadoId && nomeColegiadoInformado) {
-        const existingCol = await pool.query(
+        const existingCol = await client.query(
           'SELECT id FROM colegiado WHERE LOWER(nome) = LOWER($1)',
           [nomeColegiadoInformado]
         );
         if (existingCol.rows.length > 0) {
           finalColegiadoId = existingCol.rows[0].id;
         } else {
-          const insertedCol = await pool.query(
+          const insertedCol = await client.query(
             'INSERT INTO colegiado (nome) VALUES ($1) RETURNING id',
             [nomeColegiadoInformado]
           );
           finalColegiadoId = insertedCol.rows[0].id;
         }
       } else if (finalColegiadoId) {
-        const checkCol = await pool.query('SELECT id FROM colegiado WHERE id = $1', [finalColegiadoId]);
+        const checkCol = await client.query('SELECT id FROM colegiado WHERE id = $1', [finalColegiadoId]);
         if (checkCol.rows.length === 0) {
+          await client.query('ROLLBACK');
           return res.status(400).json({ error: 'Colegiado informado não encontrado.' });
         }
       }
 
       // Se siape foi alterado, verifica se não colide com outro docente
-      if (siape && siape !== docenteAtual.siape) {
-        const checkSiape = await pool.query(
+      const siapeInformado = siape !== undefined
+        ? (siape && String(siape).trim() && String(siape).trim() !== '-' ? String(siape).trim() : null)
+        : docenteAtual.siape;
+
+      if (siapeInformado && siapeInformado !== docenteAtual.siape) {
+        const checkSiape = await client.query(
           'SELECT id FROM docente WHERE siape = $1 AND id <> $2',
-          [siape, docenteId]
+          [siapeInformado, docenteId]
         );
         if (checkSiape.rows.length > 0) {
+          await client.query('ROLLBACK');
           return res.status(409).json({ error: 'SIAPE já em uso por outro docente.' });
         }
       }
 
       const novoNome = nome ? nome.trim() : docenteAtual.nome;
-      const novoSiape = siape ? siape.trim() : docenteAtual.siape;
-      const novoColegiadoId = finalColegiadoId || docenteAtual.colegiado_id;
+      const novoColegiadoId = colegiado_id === null
+        ? null
+        : (finalColegiadoId || docenteAtual.colegiado_id);
 
-      const result = await pool.query(
+      const result = await client.query(
         `UPDATE docente
          SET nome = $1, siape = $2, colegiado_id = $3, updated_at = CURRENT_TIMESTAMP
          WHERE id = $4
          RETURNING id, nome, siape, colegiado_id, created_at, updated_at`,
-        [novoNome, novoSiape, novoColegiadoId, docenteId]
+        [novoNome, siapeInformado, novoColegiadoId, docenteId]
       );
 
-      return res.status(200).json(result.rows[0]);
+      const emailParam = usuario_email !== undefined ? usuario_email : email;
+      const senhaParam = usuario_senha !== undefined ? usuario_senha : senha;
+      const roleParam = usuario_role !== undefined ? usuario_role : role;
+      const ativoParam = usuario_ativo !== undefined ? usuario_ativo : ativo;
+
+      const { usuario, senha_provisoria } = await criarOuAtualizarUsuarioDocente(client, {
+        docenteId,
+        nome: novoNome,
+        email: emailParam,
+        senha: senhaParam,
+        role: roleParam,
+        ativo: ativoParam,
+      });
+
+      await client.query('COMMIT');
+      return res.status(200).json({
+        ...result.rows[0],
+        usuario_id: usuario.id,
+        usuario_email: usuario.email,
+        usuario_role: usuario.role,
+        usuario_ativo: usuario.ativo,
+        usuario,
+        ...(senha_provisoria ? { senha_provisoria } : {}),
+      });
     } catch (err) {
+      await client.query('ROLLBACK');
+      if (err.status === 409) {
+        return res.status(409).json({ error: err.message });
+      }
       console.error('Erro ao atualizar docente:', err);
       return res.status(500).json({ error: 'Erro interno ao atualizar docente.' });
+    } finally {
+      client.release();
     }
   },
 
@@ -335,6 +507,14 @@ export const docentesController = {
            ON CONFLICT (docente_id) DO NOTHING`,
           [docenteId]
         );
+
+        // Cria usuário VISITANTE com senha aleatória para o docente recém-cadastrado pelo OCR
+        await criarOuAtualizarUsuarioDocente(client, {
+          docenteId,
+          nome: nome.trim(),
+          role: 'VISITANTE',
+          apenasSeNaoExistir: true,
+        });
       }
 
       // Se informado reuniao_id e status_presenca, já registra a presença na ata

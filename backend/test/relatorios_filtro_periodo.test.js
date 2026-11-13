@@ -5,8 +5,16 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import app from '../src/app.js';
 import pool, { initDatabase, closeDatabase } from '../src/db/index.js';
+import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from '../src/middlewares/authMiddleware.js';
 import { normalizarDataParaIso, aplicarMascaraData } from '../../frontend/js/config.js';
 import { initRelatorios, carregarRelatorios } from '../../frontend/js/relatorios.js';
+
+const adminToken = jwt.sign(
+  { id: 1, nome: 'Admin Teste', email: 'admin@spd.local', role: 'ADMIN', docente_id: null },
+  JWT_SECRET,
+  { expiresIn: '1h' }
+);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -92,7 +100,10 @@ describe('Filtro de Período de Relatórios (Modelo DD/MM/AAAA e Aplicação na 
 
       await carregarRelatorios(true);
 
-      expect(fetchMock).toHaveBeenCalledWith('/api/indices?data_inicio=2026-03-01&data_fim=2026-03-31');
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/indices?data_inicio=2026-03-01&data_fim=2026-03-31',
+        expect.any(Object)
+      );
       expect(elements.tbodyRelatorioIndices.innerHTML).toContain('Prof. Teste Filtro');
       expect(elements.tbodyRelatorioIndices.innerHTML).toContain('987654');
       expect(elements.tbodyRelatorioIndices.innerHTML).toContain('50.0%');
@@ -145,55 +156,73 @@ describe('Filtro de Período de Relatórios (Modelo DD/MM/AAAA e Aplicação na 
       doc2Id = d2.body.id;
 
       // Reunião 1 em Fevereiro (05/02/2026) -> doc1 PRESENTE, doc2 FALTA
-      const r1 = await request(app).post('/api/reunioes').send({
-        data: '2026-02-05',
-        horario: '09:00',
-        numero: 1,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
-      await request(app).post(`/api/reunioes/${r1.body.id}/presencas`).send({
-        presencas: [
-          { docente_id: doc1Id, status: 'PRESENTE' },
-          { docente_id: doc2Id, status: 'FALTA' },
-        ],
-      });
+      const r1 = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-02-05',
+          horario: '09:00',
+          numero: 1,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
+      await request(app)
+        .post(`/api/reunioes/${r1.body.id}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          presencas: [
+            { docente_id: doc1Id, status: 'PRESENTE' },
+            { docente_id: doc2Id, status: 'FALTA' },
+          ],
+        });
 
       // Reunião 2 em Agosto (10/08/2026) -> doc1 FALTA, doc2 FALTA
-      const r2 = await request(app).post('/api/reunioes').send({
-        data: '2026-08-10',
-        horario: '09:00',
-        numero: 2,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
-      await request(app).post(`/api/reunioes/${r2.body.id}/presencas`).send({
-        presencas: [
-          { docente_id: doc1Id, status: 'FALTA' },
-          { docente_id: doc2Id, status: 'FALTA' },
-        ],
-      });
+      const r2 = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-08-10',
+          horario: '09:00',
+          numero: 2,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
+      await request(app)
+        .post(`/api/reunioes/${r2.body.id}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          presencas: [
+            { docente_id: doc1Id, status: 'FALTA' },
+            { docente_id: doc2Id, status: 'FALTA' },
+          ],
+        });
 
       // Reunião 3 em Setembro (15/09/2026) -> doc1 FALTA, doc2 PRESENTE
-      const r3 = await request(app).post('/api/reunioes').send({
-        data: '2026-09-15',
-        horario: '09:00',
-        numero: 3,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
-      await request(app).post(`/api/reunioes/${r3.body.id}/presencas`).send({
-        presencas: [
-          { docente_id: doc1Id, status: 'FALTA' },
-          { docente_id: doc2Id, status: 'PRESENTE' },
-        ],
-      });
+      const r3 = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-09-15',
+          horario: '09:00',
+          numero: 3,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
+      await request(app)
+        .post(`/api/reunioes/${r3.body.id}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          presencas: [
+            { docente_id: doc1Id, status: 'FALTA' },
+            { docente_id: doc2Id, status: 'PRESENTE' },
+          ],
+        });
     });
 
     it('deve calcular métricas apenas do 1º semestre quando filtrado por 01/01/2026 a 30/06/2026', async () => {
-      const res = await request(app).get(
-        '/api/indices?data_inicio=01/01/2026&data_fim=30/06/2026'
-      );
+      const res = await request(app)
+        .get('/api/indices?data_inicio=01/01/2026&data_fim=30/06/2026')
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
       expect(res.body).toHaveLength(2);
@@ -216,9 +245,9 @@ describe('Filtro de Período de Relatórios (Modelo DD/MM/AAAA e Aplicação na 
     });
 
     it('deve calcular métricas e risco apenas do 2º semestre quando filtrado por 01/07/2026 a 31/12/2026', async () => {
-      const res = await request(app).get(
-        '/api/indices?data_inicio=2026-07-01&data_fim=2026-12-31'
-      );
+      const res = await request(app)
+        .get('/api/indices?data_inicio=2026-07-01&data_fim=2026-12-31')
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
       expect(res.body).toHaveLength(2);
@@ -244,18 +273,18 @@ describe('Filtro de Período de Relatórios (Modelo DD/MM/AAAA e Aplicação na 
     });
 
     it('deve retornar lista vazia quando não houver reuniões concluídas no período filtrado', async () => {
-      const res = await request(app).get(
-        '/api/indices?data_inicio=01/01/2025&data_fim=31/12/2025'
-      );
+      const res = await request(app)
+        .get('/api/indices?data_inicio=01/01/2025&data_fim=31/12/2025')
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual([]);
     });
 
     it('deve retornar erro 400 quando data_inicio for maior que data_fim em /api/indices', async () => {
-      const res = await request(app).get(
-        '/api/indices?data_inicio=31/12/2026&data_fim=01/01/2026'
-      );
+      const res = await request(app)
+        .get('/api/indices?data_inicio=31/12/2026&data_fim=01/01/2026')
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(400);
       expect(res.body).toHaveProperty('error');

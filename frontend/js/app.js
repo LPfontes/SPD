@@ -1,5 +1,5 @@
 /**
- * SPD - Sistema de Gestão e Assiduidade de Colegiado
+ * SPD - Sistema de Gestão de Assiduidade de Colegiado
  * Frontend Entry Point (Módulo Principal)
  * Diretrizes: Minimalista, Sem Ícones, Sólido (Sem Glassmorphism), Dark/White Mode
  */

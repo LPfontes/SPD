@@ -2,6 +2,14 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
 import pool, { initDatabase, closeDatabase } from '../src/db/index.js';
+import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from '../src/middlewares/authMiddleware.js';
+
+const adminToken = jwt.sign(
+  { id: 1, nome: 'Admin Teste', email: 'admin@spd.local', role: 'ADMIN', docente_id: null },
+  JWT_SECRET,
+  { expiresIn: '1h' }
+);
 
 describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)', () => {
   let colegiadoId;
@@ -68,53 +76,73 @@ describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)',
 
     // Criação de 3 reuniões em datas distintas
     // R1: 2026-03-10
-    const r1 = await request(app).post('/api/reunioes').send({
-      data: '2026-03-10',
-      horario: '10:00',
-      numero: 1,
-      tipo: 'ORDINARIA',
-      colegiado_id: colegiadoId,
-    });
-    await request(app).post(`/api/reunioes/${r1.body.id}/presencas`).send({
-      presencas: [
-        { docente_id: docAssiduoId, status: 'PRESENTE' },
-        { docente_id: docRiscoId, status: 'FALTA' },
-      ],
-    });
+    const r1 = await request(app)
+      .post('/api/reunioes')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        data: '2026-03-10',
+        horario: '10:00',
+        numero: 1,
+        tipo: 'ORDINARIA',
+        colegiado_id: colegiadoId,
+      });
+    await request(app)
+      .post(`/api/reunioes/${r1.body.id}/presencas`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        presencas: [
+          { docente_id: docAssiduoId, status: 'PRESENTE' },
+          { docente_id: docRiscoId, status: 'FALTA' },
+        ],
+      });
 
     // R2: 2026-04-10
-    const r2 = await request(app).post('/api/reunioes').send({
-      data: '2026-04-10',
-      horario: '10:00',
-      numero: 2,
-      tipo: 'ORDINARIA',
-      colegiado_id: colegiadoId,
-    });
-    await request(app).post(`/api/reunioes/${r2.body.id}/presencas`).send({
-      presencas: [
-        { docente_id: docAssiduoId, status: 'PRESENTE' },
-        { docente_id: docRiscoId, status: 'FALTA' }, // docRiscoId atinge 2 faltas consecutivas (Risco US4)
-      ],
-    });
+    const r2 = await request(app)
+      .post('/api/reunioes')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        data: '2026-04-10',
+        horario: '10:00',
+        numero: 2,
+        tipo: 'ORDINARIA',
+        colegiado_id: colegiadoId,
+      });
+    await request(app)
+      .post(`/api/reunioes/${r2.body.id}/presencas`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        presencas: [
+          { docente_id: docAssiduoId, status: 'PRESENTE' },
+          { docente_id: docRiscoId, status: 'FALTA' }, // docRiscoId atinge 2 faltas consecutivas (Risco US4)
+        ],
+      });
 
     // R3 (No outro colegiado): 3 reuniões para o docInfracaoId faltar consecutivamente
     for (let i = 1; i <= 3; i++) {
-      const r = await request(app).post('/api/reunioes').send({
-        data: `2026-05-0${i}`,
-        horario: '14:00',
-        numero: i,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoOutroId,
-      });
-      await request(app).post(`/api/reunioes/${r.body.id}/presencas`).send({
-        presencas: [{ docente_id: docInfracaoId, status: 'FALTA' }],
-      });
+      const r = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: `2026-05-0${i}`,
+          horario: '14:00',
+          numero: i,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoOutroId,
+        });
+      await request(app)
+        .post(`/api/reunioes/${r.body.id}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          presencas: [{ docente_id: docInfracaoId, status: 'FALTA' }],
+        });
     }
   });
 
   describe('GET /api/indices - Consulta Consolidada dos Índices', () => {
     it('deve listar os índices consolidados de todos os docentes', async () => {
-      const response = await request(app).get('/api/indices');
+      const response = await request(app)
+        .get('/api/indices')
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(response.status).toBe(200);
       expect(Array.isArray(response.body)).toBe(true);
@@ -131,7 +159,9 @@ describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)',
     });
 
     it('deve permitir filtrar índices consolidados por colegiado_id', async () => {
-      const response = await request(app).get(`/api/indices?colegiado_id=${colegiadoOutroId}`);
+      const response = await request(app)
+        .get(`/api/indices?colegiado_id=${colegiadoOutroId}`)
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(response.status).toBe(200);
       expect(response.body.length).toBe(1);
@@ -140,9 +170,9 @@ describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)',
     });
 
     it('deve permitir filtrar índices por período (data_inicio e data_fim em ISO ou DD/MM/AAAA)', async () => {
-      const response = await request(app).get(
-        '/api/indices?data_inicio=01/03/2026&data_fim=31/03/2026'
-      );
+      const response = await request(app)
+        .get('/api/indices?data_inicio=01/03/2026&data_fim=31/03/2026')
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(response.status).toBe(200);
       expect(response.body.length).toBe(2);
@@ -158,7 +188,9 @@ describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)',
 
   describe('GET /api/indices/risco - Filtro de Docentes em Risco (US4)', () => {
     it('deve retornar apenas docentes com 2 ou mais faltas consecutivas', async () => {
-      const response = await request(app).get('/api/indices/risco');
+      const response = await request(app)
+        .get('/api/indices/risco')
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(response.status).toBe(200);
       expect(Array.isArray(response.body)).toBe(true);
@@ -175,7 +207,9 @@ describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)',
     });
 
     it('deve permitir filtrar docentes em risco por colegiado_id', async () => {
-      const response = await request(app).get(`/api/indices/risco?colegiado_id=${colegiadoId}`);
+      const response = await request(app)
+        .get(`/api/indices/risco?colegiado_id=${colegiadoId}`)
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(response.status).toBe(200);
       expect(response.body.length).toBe(1);
@@ -186,9 +220,9 @@ describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)',
   describe('GET /api/relatorios/periodo - Consulta Analítica por Período (US3, US6)', () => {
     it('deve retornar relatório com total de faltas e taxa de assiduidade no período especificado', async () => {
       // Período que engloba março e abril de 2026
-      const response = await request(app).get(
-        '/api/relatorios/periodo?data_inicio=2026-03-01&data_fim=2026-04-30'
-      );
+      const response = await request(app)
+        .get('/api/relatorios/periodo?data_inicio=2026-03-01&data_fim=2026-04-30')
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(response.status).toBe(200);
       expect(Array.isArray(response.body)).toBe(true);
@@ -209,9 +243,9 @@ describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)',
     });
 
     it('deve filtrar corretamente período estrito (ex: apenas março)', async () => {
-      const response = await request(app).get(
-        '/api/relatorios/periodo?data_inicio=2026-03-01&data_fim=2026-03-31'
-      );
+      const response = await request(app)
+        .get('/api/relatorios/periodo?data_inicio=2026-03-01&data_fim=2026-03-31')
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(response.status).toBe(200);
       const riscoPeriodo = response.body.find((d) => d.docente_id === docRiscoId);
@@ -220,18 +254,22 @@ describe('Endpoints Analíticos e Relatórios (Etapa 2.3 - US3, US4, US5, US6)',
     });
 
     it('deve falhar com 400 se data_inicio ou data_fim não forem informadas', async () => {
-      const semFim = await request(app).get('/api/relatorios/periodo?data_inicio=2026-01-01');
+      const semFim = await request(app)
+        .get('/api/relatorios/periodo?data_inicio=2026-01-01')
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(semFim.status).toBe(400);
       expect(semFim.body).toHaveProperty('error');
 
-      const semInicio = await request(app).get('/api/relatorios/periodo?data_fim=2026-12-31');
+      const semInicio = await request(app)
+        .get('/api/relatorios/periodo?data_fim=2026-12-31')
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(semInicio.status).toBe(400);
     });
 
     it('deve falhar com 400 se data_inicio for maior que data_fim', async () => {
-      const invertido = await request(app).get(
-        '/api/relatorios/periodo?data_inicio=2026-12-31&data_fim=2026-01-01'
-      );
+      const invertido = await request(app)
+        .get('/api/relatorios/periodo?data_inicio=2026-12-31&data_fim=2026-01-01')
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(invertido.status).toBe(400);
       expect(invertido.body.error).toMatch(/data/i);
     });

@@ -4,6 +4,7 @@
 
 import { API_BASE, formatarUrlUpload, escapeHtml, formatarData } from './config.js';
 import { state } from './state.js';
+import { authFetch } from './auth.js';
 import { abrirModalPresencasReuniao } from './modais.js';
 
 export async function carregarHistoricoReunioes() {
@@ -13,7 +14,7 @@ export async function carregarHistoricoReunioes() {
   tbody.innerHTML = '<tr><td colspan="6" class="table-state-cell">Carregando reuniões...</td></tr>';
 
   try {
-    const res = await fetch(`${API_BASE}/reunioes`);
+    const res = await authFetch(`${API_BASE}/reunioes`);
     if (!res.ok) throw new Error('Falha ao listar reuniões');
 
     const reunioes = await res.json();

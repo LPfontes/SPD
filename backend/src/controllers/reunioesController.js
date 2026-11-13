@@ -437,6 +437,119 @@ export const reunioesController = {
       client.release();
     }
   },
+
+  /**
+   * GET /api/reunioes/justificativas-pendentes
+   * Lista solicitações de justificativa pendentes de validação pelo ADMIN.
+   */
+  async listarJustificativasPendentes(req, res) {
+    try {
+      const result = await pool.query(
+        `SELECT
+           p.id AS presenca_id,
+           p.docente_id,
+           p.reuniao_id,
+           p.status,
+           p.justificativa_solicitacao,
+           p.justificativa_status,
+           p.justificativa_solicitada_em,
+           d.nome AS docente_nome,
+           d.siape AS docente_siape,
+           c.nome AS colegiado_nome,
+           r.numero AS reuniao_numero,
+           r.data AS reuniao_data,
+           r.horario AS reuniao_horario,
+           r.tipo AS reuniao_tipo,
+           r.pauta AS reuniao_pauta
+         FROM presenca p
+         JOIN docente d ON p.docente_id = d.id
+         LEFT JOIN colegiado c ON d.colegiado_id = c.id
+         JOIN reuniao r ON p.reuniao_id = r.id
+         WHERE p.justificativa_status = 'PENDENTE'
+         ORDER BY p.justificativa_solicitada_em DESC NULLS LAST, r.data DESC`
+      );
+
+      return res.status(200).json(result.rows);
+    } catch (err) {
+      console.error('Erro ao listar justificativas pendentes:', err);
+      return res.status(500).json({ error: 'Erro interno ao listar justificativas pendentes.' });
+    }
+  },
+
+  /**
+   * PATCH /api/reunioes/presencas/:presencaId/validar-justificativa
+   * Permite ao ADMIN aprovar ou rejeitar uma solicitação de justificativa.
+   */
+  async validarJustificativa(req, res) {
+    const presencaId = Number(req.params.presencaId);
+    if (isNaN(presencaId)) {
+      return res.status(400).json({ error: 'ID da presença inválido.' });
+    }
+
+    const decisao = req.body?.decisao ? String(req.body.decisao).trim().toUpperCase() : '';
+    if (!['APROVAR', 'REJEITAR'].includes(decisao)) {
+      return res.status(400).json({ error: 'Decisão inválida. Informe APROVAR ou REJEITAR.' });
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const presencaRes = await client.query(
+        'SELECT id, docente_id, reuniao_id, status, justificativa, justificativa_solicitacao, justificativa_status FROM presenca WHERE id = $1',
+        [presencaId]
+      );
+
+      if (presencaRes.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Registro de presença não encontrado.' });
+      }
+
+      const atual = presencaRes.rows[0];
+      if (atual.justificativa_status !== 'PENDENTE') {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Esta presença não possui solicitação de justificativa pendente.' });
+      }
+
+      let updRes;
+      if (decisao === 'APROVAR') {
+        updRes = await client.query(
+          `UPDATE presenca
+           SET status = 'JUSTIFICADA',
+               justificativa = COALESCE(NULLIF(TRIM(justificativa_solicitacao), ''), justificativa),
+               justificativa_status = 'APROVADA',
+               justificativa_validada_em = CURRENT_TIMESTAMP
+           WHERE id = $1
+           RETURNING *`,
+          [presencaId]
+        );
+        await recalcularIndiceDocente(client, atual.docente_id);
+      } else {
+        updRes = await client.query(
+          `UPDATE presenca
+           SET justificativa_status = 'REJEITADA',
+               justificativa_validada_em = CURRENT_TIMESTAMP
+           WHERE id = $1
+           RETURNING *`,
+          [presencaId]
+        );
+      }
+
+      await client.query('COMMIT');
+      return res.status(200).json({
+        message: decisao === 'APROVAR'
+          ? 'Justificativa aprovada e falta convertida para justificada.'
+          : 'Solicitação de justificativa rejeitada.',
+        presenca: updRes.rows[0],
+      });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('Erro ao validar justificativa:', err);
+      return res.status(500).json({ error: 'Erro interno ao validar justificativa.' });
+    } finally {
+      client.release();
+    }
+  },
 };
 
 export default reunioesController;

@@ -1,7 +1,7 @@
 {
   "name": "spd-root",
   "version": "1.0.0",
-  "description": "Sistema de Gestão e Assiduidade de Colegiado (SPD) - Monorepo Frontend & Backend",
+  "description": "Sistema de Gestão de Assiduidade de Colegiado (SPD) - Monorepo Frontend & Backend",
   "type": "module",
   "scripts": {
     "start": "node backend/src/server.js",
@@ -10,7 +10,8 @@
     "dev:frontend": "npx serve -p 5000 frontend",
     "test": "vitest run --config backend/vitest.config.js",
     "test:watch": "vitest --config backend/vitest.config.js",
-    "db:test:setup": "node backend/scripts/setupTestDb.js"
+    "db:test:setup": "node backend/scripts/setupTestDb.js",
+    "db:seed:users": "node backend/scripts/seedTestUsers.js"
   },
   "keywords": [
     "colegiado",

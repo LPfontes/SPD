@@ -4,6 +4,7 @@
 
 import { API_BASE, escapeHtml, formatarData, formatarUrlUpload, normalizarDataParaIso } from './config.js';
 import { state } from './state.js';
+import { authFetch } from './auth.js';
 import { carregarEstatisticas } from './stats.js';
 import { carregarHistoricoReunioes } from './historico.js';
 import { carregarReunioesAgenda } from './agenda.js';
@@ -229,7 +230,7 @@ export async function salvarNovaReuniao(e) {
       pauta: pauta || null,
     };
 
-    const res = await fetch(`${API_BASE}/reunioes`, {
+    const res = await authFetch(`${API_BASE}/reunioes`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -280,7 +281,7 @@ export async function salvarNovaReuniao(e) {
  */
 export async function abrirModalDetalhesReuniao(reuniaoId) {
   try {
-    const res = await fetch(`${API_BASE}/reunioes/${reuniaoId}`);
+    const res = await authFetch(`${API_BASE}/reunioes/${reuniaoId}`);
     if (!res.ok) throw new Error('Não foi possível obter os dados da reunião.');
 
     const reuniao = await res.json();
@@ -444,7 +445,7 @@ export async function salvarEdicaoReuniao(e) {
       pauta: pauta || null,
     };
 
-    const res = await fetch(`${API_BASE}/reunioes/${id}`, {
+    const res = await authFetch(`${API_BASE}/reunioes/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -482,7 +483,7 @@ export async function excluirReuniaoSelecionada() {
   if (!confirmou) return;
 
   try {
-    const res = await fetch(`${API_BASE}/reunioes/${reuniao.id}`, {
+    const res = await authFetch(`${API_BASE}/reunioes/${reuniao.id}`, {
       method: 'DELETE',
     });
 
@@ -548,7 +549,7 @@ export function lancarPresencasReuniao(reuniao) {
  */
 export async function abrirModalPresencasReuniao(reuniaoId) {
   try {
-    const res = await fetch(`${API_BASE}/reunioes/${reuniaoId}`);
+    const res = await authFetch(`${API_BASE}/reunioes/${reuniaoId}`);
     if (!res.ok) throw new Error('Não foi possível obter dados da reunião.');
     const reuniao = await res.json();
     state.agendaReuniaoSelecionada = reuniao;
@@ -581,7 +582,7 @@ export async function abrirModalPresencasReuniao(reuniaoId) {
     // Busca todos os docentes do colegiado para garantir listagem completa
     let todosDocentesColegiado = [];
     if (reuniao.colegiado_id) {
-      const docRes = await fetch(`${API_BASE}/docentes?colegiado_id=${reuniao.colegiado_id}`);
+      const docRes = await authFetch(`${API_BASE}/docentes?colegiado_id=${reuniao.colegiado_id}`);
       if (docRes.ok) todosDocentesColegiado = await docRes.json();
     }
 
@@ -760,7 +761,7 @@ export async function salvarPresencasReuniao() {
       })),
     };
 
-    const res = await fetch(`${API_BASE}/reunioes/${reuniaoId}/presencas`, {
+    const res = await authFetch(`${API_BASE}/reunioes/${reuniaoId}/presencas`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),

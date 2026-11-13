@@ -65,6 +65,7 @@ describe('authController (Testes Unitários)', () => {
         id: 10,
         nome: 'Prof. Carlos',
         email: 'carlos@ufpb.br',
+        siape: null,
         role: 'VISITANTE',
         docente_id: 3,
       });

@@ -5,6 +5,14 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
 import pool, { initDatabase, closeDatabase } from '../src/db/index.js';
+import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from '../src/middlewares/authMiddleware.js';
+
+const adminToken = jwt.sign(
+  { id: 1, nome: 'Admin Teste', email: 'admin@spd.local', role: 'ADMIN', docente_id: null },
+  JWT_SECRET,
+  { expiresIn: '1h' }
+);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -82,7 +90,10 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
         colegiado_id: colegiadoId,
       };
 
-      const response = await request(app).post('/api/reunioes').send(novaReuniao);
+      const response = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(novaReuniao);
 
       expect(response.status).toBe(201);
       expect(response.body).toHaveProperty('id');
@@ -97,31 +108,40 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
     });
 
     it('deve falhar com 400 se campos obrigatórios da reunião estiverem ausentes', async () => {
-      const semData = await request(app).post('/api/reunioes').send({
-        horario: '14:00',
-        numero: 1,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
+      const semData = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          horario: '14:00',
+          numero: 1,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
       expect(semData.status).toBe(400);
 
-      const semNumero = await request(app).post('/api/reunioes').send({
-        data: '2026-11-10',
-        horario: '14:00',
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
+      const semNumero = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-11-10',
+          horario: '14:00',
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
       expect(semNumero.status).toBe(400);
     });
 
     it('deve falhar com 400 para colegiado inexistente', async () => {
-      const response = await request(app).post('/api/reunioes').send({
-        data: '2026-11-10',
-        horario: '14:00',
-        numero: 1,
-        tipo: 'ORDINARIA',
-        colegiado_id: 999999,
-      });
+      const response = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-11-10',
+          horario: '14:00',
+          numero: 1,
+          tipo: 'ORDINARIA',
+          colegiado_id: 999999,
+        });
       expect(response.status).toBe(400);
     });
   });
@@ -129,13 +149,16 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
   describe('Lançamento de Presenças e Mecanismo do Índice de Faltas', () => {
     it('deve registrar presenças, mudar status para CONCLUIDA e atualizar os índices atomicamente', async () => {
       // 1. Cria reunião
-      const reuniaoRes = await request(app).post('/api/reunioes').send({
-        data: '2026-11-10',
-        horario: '14:00',
-        numero: 1,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
+      const reuniaoRes = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-11-10',
+          horario: '14:00',
+          numero: 1,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
       const reuniaoId = reuniaoRes.body.id;
 
       // 2. Registra presenças: Docente A = PRESENTE, Docente B = FALTA, Docente C = JUSTIFICADA
@@ -149,6 +172,7 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
 
       const resChamada = await request(app)
         .post(`/api/reunioes/${reuniaoId}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send(presencasPayload);
 
       expect(resChamada.status).toBe(200);
@@ -180,31 +204,43 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
 
     it('deve identificar Alerta de Risco com 2 faltas consecutivas (US4)', async () => {
       // Reunião 1: Docente B falta
-      const r1 = await request(app).post('/api/reunioes').send({
-        data: '2026-11-01',
-        horario: '10:00',
-        numero: 1,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
-      await request(app).post(`/api/reunioes/${r1.body.id}/presencas`).send({
-        presencas: [{ docente_id: docenteBId, status: 'FALTA' }],
-      });
+      const r1 = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-11-01',
+          horario: '10:00',
+          numero: 1,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
+      await request(app)
+        .post(`/api/reunioes/${r1.body.id}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          presencas: [{ docente_id: docenteBId, status: 'FALTA' }],
+        });
 
       let indB = (await pool.query('SELECT * FROM indice_faltas_docente WHERE docente_id = $1', [docenteBId])).rows[0];
       expect(indB.faltas_consecutivas_atuais).toBe(1);
 
       // Reunião 2: Docente B falta novamente -> atinge 2 faltas consecutivas (US4 Risco!)
-      const r2 = await request(app).post('/api/reunioes').send({
-        data: '2026-11-08',
-        horario: '10:00',
-        numero: 2,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
-      await request(app).post(`/api/reunioes/${r2.body.id}/presencas`).send({
-        presencas: [{ docente_id: docenteBId, status: 'FALTA' }],
-      });
+      const r2 = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-11-08',
+          horario: '10:00',
+          numero: 2,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
+      await request(app)
+        .post(`/api/reunioes/${r2.body.id}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          presencas: [{ docente_id: docenteBId, status: 'FALTA' }],
+        });
 
       indB = (await pool.query('SELECT * FROM indice_faltas_docente WHERE docente_id = $1', [docenteBId])).rows[0];
       expect(indB.faltas_consecutivas_atuais).toBe(2);
@@ -214,16 +250,22 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
     it('deve marcar flag de histórico de infrações ao atingir 3 faltas consecutivas (US5)', async () => {
       // Cria 3 reuniões onde o docente B falta em todas
       for (let i = 1; i <= 3; i++) {
-        const r = await request(app).post('/api/reunioes').send({
-          data: `2026-11-0${i}`,
-          horario: '10:00',
-          numero: i,
-          tipo: 'ORDINARIA',
-          colegiado_id: colegiadoId,
-        });
-        await request(app).post(`/api/reunioes/${r.body.id}/presencas`).send({
-          presencas: [{ docente_id: docenteBId, status: 'FALTA' }],
-        });
+        const r = await request(app)
+          .post('/api/reunioes')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            data: `2026-11-0${i}`,
+            horario: '10:00',
+            numero: i,
+            tipo: 'ORDINARIA',
+            colegiado_id: colegiadoId,
+          });
+        await request(app)
+          .post(`/api/reunioes/${r.body.id}/presencas`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            presencas: [{ docente_id: docenteBId, status: 'FALTA' }],
+          });
       }
 
       const indB = (await pool.query('SELECT * FROM indice_faltas_docente WHERE docente_id = $1', [docenteBId])).rows[0];
@@ -232,16 +274,22 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
       expect(indB.atingiu_tres_faltas_historico).toBe(true);
 
       // Na 4ª reunião, Docente B comparece -> faltas consecutivas reseta para 0, mas flag histórica permanece TRUE!
-      const r4 = await request(app).post('/api/reunioes').send({
-        data: '2026-11-15',
-        horario: '10:00',
-        numero: 4,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
-      await request(app).post(`/api/reunioes/${r4.body.id}/presencas`).send({
-        presencas: [{ docente_id: docenteBId, status: 'PRESENTE' }],
-      });
+      const r4 = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-11-15',
+          horario: '10:00',
+          numero: 4,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
+      await request(app)
+        .post(`/api/reunioes/${r4.body.id}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          presencas: [{ docente_id: docenteBId, status: 'PRESENTE' }],
+        });
 
       const indBPosPresenca = (await pool.query('SELECT * FROM indice_faltas_docente WHERE docente_id = $1', [docenteBId])).rows[0];
       expect(indBPosPresenca.faltas_consecutivas_atuais).toBe(0);
@@ -252,28 +300,39 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
   describe('GET /api/reunioes - Listagem e Filtros de Agenda', () => {
     it('deve listar reuniões filtrando por status (AGENDADA vs CONCLUIDA)', async () => {
       // Reunião agendada
-      await request(app).post('/api/reunioes').send({
-        data: '2026-12-01',
-        horario: '09:00',
-        numero: 10,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
+      await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-12-01',
+          horario: '09:00',
+          numero: 10,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
 
       // Reunião que será concluída
-      const r2 = await request(app).post('/api/reunioes').send({
-        data: '2026-11-01',
-        horario: '09:00',
-        numero: 9,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
-      await request(app).post(`/api/reunioes/${r2.body.id}/presencas`).send({
-        presencas: [{ docente_id: docenteAId, status: 'PRESENTE' }],
-      });
+      const r2 = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-11-01',
+          horario: '09:00',
+          numero: 9,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
+      await request(app)
+        .post(`/api/reunioes/${r2.body.id}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          presencas: [{ docente_id: docenteAId, status: 'PRESENTE' }],
+        });
 
       // Filtro por AGENDADA
-      const resAgendadas = await request(app).get('/api/reunioes?status=AGENDADA');
+      const resAgendadas = await request(app)
+        .get('/api/reunioes?status=AGENDADA')
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(resAgendadas.status).toBe(200);
       expect(resAgendadas.body.length).toBe(1);
       expect(resAgendadas.body[0].numero).toBe(10);
@@ -281,7 +340,9 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
       expect(resAgendadas.body[0].total_convocados).toBeGreaterThanOrEqual(1);
 
       // Filtro por CONCLUIDA
-      const resConcluidas = await request(app).get('/api/reunioes?status=CONCLUIDA');
+      const resConcluidas = await request(app)
+        .get('/api/reunioes?status=CONCLUIDA')
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(resConcluidas.status).toBe(200);
       expect(resConcluidas.body.length).toBe(1);
       expect(resConcluidas.body[0].numero).toBe(9);
@@ -292,23 +353,31 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
 
   describe('GET /api/reunioes/:id - Detalhes da Reunião e Quórum', () => {
     it('deve retornar detalhes da reunião com resumo de quórum e presenças individuais', async () => {
-      const r = await request(app).post('/api/reunioes').send({
-        data: '2026-11-01',
-        horario: '10:00',
-        numero: 1,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
+      const r = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-11-01',
+          horario: '10:00',
+          numero: 1,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
 
-      await request(app).post(`/api/reunioes/${r.body.id}/presencas`).send({
-        presencas: [
-          { docente_id: docenteAId, status: 'PRESENTE' },
-          { docente_id: docenteBId, status: 'FALTA' },
-          { docente_id: docenteCId, status: 'JUSTIFICADA', justificativa: 'Licença' },
-        ],
-      });
+      await request(app)
+        .post(`/api/reunioes/${r.body.id}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          presencas: [
+            { docente_id: docenteAId, status: 'PRESENTE' },
+            { docente_id: docenteBId, status: 'FALTA' },
+            { docente_id: docenteCId, status: 'JUSTIFICADA', justificativa: 'Licença' },
+          ],
+        });
 
-      const response = await request(app).get(`/api/reunioes/${r.body.id}`);
+      const response = await request(app)
+        .get(`/api/reunioes/${r.body.id}`)
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(response.status).toBe(200);
       expect(response.body.id).toBe(r.body.id);
       expect(response.body.colegiado_nome).toBe('Colegiado de Engenharia de Software');
@@ -320,23 +389,29 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
     });
 
     it('deve retornar 404 para reunião inexistente', async () => {
-      const response = await request(app).get('/api/reunioes/999999');
+      const response = await request(app)
+        .get('/api/reunioes/999999')
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(response.status).toBe(404);
     });
   });
 
   describe('PUT /api/reunioes/:id e DELETE /api/reunioes/:id', () => {
     it('deve atualizar cabeçalho da reunião com sucesso (status 200)', async () => {
-      const r = await request(app).post('/api/reunioes').send({
-        data: '2026-11-01',
-        horario: '10:00',
-        numero: 1,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
+      const r = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-11-01',
+          horario: '10:00',
+          numero: 1,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
 
       const response = await request(app)
         .put(`/api/reunioes/${r.body.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({ pauta: 'Nova pauta de deliberação', local_link: 'Auditório 1' });
 
       expect(response.status).toBe(200);
@@ -346,22 +421,30 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
 
     it('deve excluir reunião e recalcular índices dos docentes', async () => {
       // Reunião com chamada
-      const r = await request(app).post('/api/reunioes').send({
-        data: '2026-11-01',
-        horario: '10:00',
-        numero: 1,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-      });
-      await request(app).post(`/api/reunioes/${r.body.id}/presencas`).send({
-        presencas: [{ docente_id: docenteAId, status: 'PRESENTE' }],
-      });
+      const r = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-11-01',
+          horario: '10:00',
+          numero: 1,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
+      await request(app)
+        .post(`/api/reunioes/${r.body.id}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          presencas: [{ docente_id: docenteAId, status: 'PRESENTE' }],
+        });
 
       let indA = (await pool.query('SELECT * FROM indice_faltas_docente WHERE docente_id = $1', [docenteAId])).rows[0];
       expect(indA.total_presencas).toBe(1);
 
       // Exclui a reunião
-      const delRes = await request(app).delete(`/api/reunioes/${r.body.id}`);
+      const delRes = await request(app)
+        .delete(`/api/reunioes/${r.body.id}`)
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(delRes.status).toBe(200);
 
       // Confirma que o índice foi recalculado e voltou a ter 0 presenças
@@ -378,6 +461,7 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
 
       const response = await request(app)
         .post('/api/reunioes/upload-imagem')
+        .set('Authorization', `Bearer ${adminToken}`)
         .attach('imagem', dummyPng, 'ata_teste.png');
 
       expect(response.status).toBe(200);
@@ -391,32 +475,41 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
 
       const uploadRes = await request(app)
         .post('/api/reunioes/upload-imagem')
+        .set('Authorization', `Bearer ${adminToken}`)
         .attach('imagem', dummyPng, 'folha_chamada.png');
       const imagemUrl = uploadRes.body.imagem_url;
 
-      const r = await request(app).post('/api/reunioes').send({
-        data: '2026-11-20',
-        horario: '10:00',
-        numero: 10,
-        tipo: 'ORDINARIA',
-        colegiado_id: colegiadoId,
-        folha_frequencia_url: imagemUrl,
-      });
+      const r = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-11-20',
+          horario: '10:00',
+          numero: 10,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+          folha_frequencia_url: imagemUrl,
+        });
 
-      const presencasRes = await request(app).post(`/api/reunioes/${r.body.id}/presencas`).send({
-        folha_frequencia_url: imagemUrl,
-        presencas: [
-          { docente_id: docenteAId, status: 'PRESENTE' },
-          { docente_id: docenteBId, status: 'FALTA' },
-          { docente_id: docenteCId, status: 'JUSTIFICADA', justificativa: 'Licença médica' },
-        ],
-      });
+      const presencasRes = await request(app)
+        .post(`/api/reunioes/${r.body.id}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          folha_frequencia_url: imagemUrl,
+          presencas: [
+            { docente_id: docenteAId, status: 'PRESENTE' },
+            { docente_id: docenteBId, status: 'FALTA' },
+            { docente_id: docenteCId, status: 'JUSTIFICADA', justificativa: 'Licença médica' },
+          ],
+        });
 
       expect(presencasRes.status).toBe(200);
       expect(presencasRes.body.folha_frequencia_url).toBe(imagemUrl);
 
       // Consulta os detalhes da reunião e confirma que a folha pertence à reunião
-      const getRes = await request(app).get(`/api/reunioes/${r.body.id}`);
+      const getRes = await request(app)
+        .get(`/api/reunioes/${r.body.id}`)
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(getRes.status).toBe(200);
       expect(getRes.body.folha_frequencia_url).toBe(imagemUrl);
 

@@ -1,4 +1,4 @@
-# 🎓 SPD - Sistema de Gestão e Assiduidade de Colegiado
+# 🎓 SPD - Sistema de Gestão de Assiduidade de Colegiado
 
 O **SPD** é uma solução para controle de registro de docentes, reuniões de colegiado acadêmico e presenças, gerando alertas preventivos de risco e relatórios de assiduidade.
 
@@ -8,11 +8,12 @@ O **SPD** é uma solução para controle de registro de docentes, reuniões de c
 - [1. Visão Geral e Arquitetura](#1-visão-geral-e-arquitetura)
 - [2. Stack Tecnológica](#2-stack-tecnológica)
 - [3. Modelo de Dados Relacional](#3-modelo-de-dados-relacional)
-- [4. Status do Projeto & Roadmap](#4-status-do-projeto--roadmap)
-- [5. Como Executar Localmente](#5-como-executar-localmente)
-- [6. Execução dos Testes Automatizados (TDD)](#6-execução-dos-testes-automatizados-tdd)
-- [7. Documentação da API REST](#7-documentação-da-api-rest)
-- [8. Histórico de Incrementos (Changelog)](#8-histórico-de-incrementos-changelog)
+- [4. Autenticação e Perfis de Usuário (RBAC)](#4-autenticação-e-perfis-de-usuário-rbac)
+- [5. Status do Projeto & Roadmap](#5-status-do-projeto--roadmap)
+- [6. Como Executar Localmente](#6-como-executar-localmente)
+- [7. Execução dos Testes Automatizados (TDD)](#7-execução-dos-testes-automatizados-tdd)
+- [8. Documentação da API REST](#8-documentação-da-api-rest)
+- [9. Histórico de Incrementos (Changelog)](#9-histórico-de-incrementos-changelog)
 
 ---
 
@@ -22,24 +23,23 @@ O sistema adota uma **arquitetura desacoplada dividida em Frontend e Backend**:
 
 ```
 SPD/
-├── backend/                  # Servidor de API REST, Regras de Negócio e OCR Local
+├── backend/                  # Servidor de API REST, Autenticação JWT, Regras de Negócio e OCR Local
 │   ├── src/
-│   │   ├── controllers/      # Controladores REST (docentes, reuniões, índices, ocr)
-│   │   ├── routes/           # Definição de endpoints Express
+│   │   ├── controllers/      # Controladores REST (auth, usuários, docentes, colegiados, reuniões, índices, relatórios, ocr)
+│   │   ├── middlewares/      # Middlewares JWT e controle de acesso por perfil (authMiddleware.js)
+│   │   ├── routes/           # Definição de endpoints Express com proteção RBAC
 │   │   ├── services/         # Motor de OCR e recálculo transacional de assiduidade
-│   │   ├── db/               # Conexão PostgreSQL (pg.Pool) e scripts DDL (init.sql)
+│   │   ├── db/               # Conexão PostgreSQL (pg.Pool), DDL (init.sql) e seed do admin padrão
 │   │   ├── app.js            # Instância Express configurada (CORS, JSON, static)
 │   │   └── server.js         # Entrypoint do servidor Node.js
 │   ├── test/                 # Suíte de testes TDD (Vitest + Supertest)
 │   ├── vitest.config.js      # Configuração Vitest para testes de integração
 │   └── package.json          # Dependências do backend
 │
-├── frontend/                 # Interface Web Minimalista (Vanilla HTML5 / CSS3 / JS)
-│   ├── index.html            # Página de abertura, header institucional e hero actions
-│   ├── css/
-│   │   └── style.css         # Design system sólido, zero ícones, Dark & White mode
-│   ├── js/
-│   │   └── app.js            # Controlador frontend, temas, upload OCR e prevenção de falsos positivos
+├── frontend/                 # Interface Web Minimalista Modular (Vanilla HTML5 / CSS3 / JS ES Modules)
+│   ├── index.html            # Página principal, abas dinâmicas por perfil, agenda e modais
+│   ├── css/                  # Módulos CSS temáticos (base, layout, frequencia, agenda, relatorios, cadastros, tabelas, style.css)
+│   ├── js/                   # Módulos ES nativos (app, auth, agenda, cadastros, config, frequencia, historico, modais, navigation, relatorios, state, stats, theme)
 │   └── package.json          # Configuração e scripts de inicialização do frontend
 │
 ├── docker-compose.yml        # Infraestrutura de banco PostgreSQL 16
@@ -58,10 +58,10 @@ SPD/
 
 ## 2. Stack Tecnológica
 
-- **Backend:** Node.js (v24+ / ESM), Express.js, Tesseract.js (OCR local), Sharp (processamento e convolução de imagem), Multer, pg (node-postgres).
+- **Backend:** Node.js (v24+ / ESM), Express.js, JWT (`jsonwebtoken`), `bcryptjs` (hash de senhas), Tesseract.js (OCR local), Sharp (processamento e convolução de imagem), Multer, pg (node-postgres).
 - **Banco de Dados:** PostgreSQL 16 (Docker Compose).
-- **Testes & TDD:** Vitest + Supertest (56 testes automatizados com 100% de aprovação em 6 suítes).
-- **Frontend:** Vanilla HTML5 semântico, Vanilla CSS3 (Design Minimalista, Cores `#284977`, `#D0E0F7`, `#ff9900`, sem glassmorphism, zero ícones, Dark Mode e White Mode) e Vanilla JavaScript ES6+.
+- **Testes & TDD:** Vitest + Supertest.
+- **Frontend:** Vanilla HTML5 semântico, Vanilla CSS3 modular (Design Minimalista, Cores `#284977`, `#D0E0F7`, `#ff9900`, sem glassmorphism, zero ícones, Dark Mode e White Mode) e Vanilla JavaScript ES6+ (ES Modules nativos).
 
 
 ---
@@ -75,6 +75,7 @@ erDiagram
     DOCENTE ||--o{ PRESENCA : "registra"
     REUNIAO ||--o{ PRESENCA : "contem"
     DOCENTE ||--|| INDICE_FALTAS_DOCENTE : "mantém métricas consolidadas"
+    DOCENTE ||--o{ USUARIO : "vincula perfil VISITANTE"
 
     COLEGIADO {
         int id PK
@@ -100,6 +101,10 @@ erDiagram
         enum status "AGENDADA, CONCLUIDA, CANCELADA"
         text pauta
         string local_link
+        string folha_frequencia_url
+        string imagem_ata_url
+        string ata_url
+        text ata_conteudo
         int colegiado_id FK
     }
 
@@ -122,22 +127,62 @@ erDiagram
         numeric taxa_assiduidade_geral
         timestamp ultima_atualizacao
     }
+
+    USUARIO {
+        int id PK
+        string nome
+        string email UK
+        string senha_hash
+        enum role "ADMIN, VISITANTE"
+        int docente_id FK "Obrigatório para VISITANTE"
+        boolean ativo
+        timestamp created_at
+        timestamp updated_at
+    }
 ```
 
 ---
 
-## 4. Status do Projeto & Roadmap
+## 4. Autenticação e Perfis de Usuário (RBAC)
+
+O sistema implementa autenticação baseada em **JWT (JSON Web Token)** com controle de acesso por papéis (**RBAC**), diferenciando a experiência e as permissões entre administradores e docentes.
+
+### Perfis Disponíveis (`usuario_role`)
+
+| Perfil | Vínculo com Docente | Permissões no Backend (API) | Experiência no Frontend |
+| :--- | :--- | :--- | :--- |
+| **`ADMIN`** (Administrador) | Opcional (`null` por padrão) | Acesso irrestrito: CRUD de docentes, colegiados, reuniões, lançamento/edição de presenças, OCR, relatórios analíticos gerais e gestão de usuários (`/api/usuarios`). | Exibe cards de métricas institucionais e todas as abas administrativas (`Cadastrar Frequência`, `Presenças`, `Agenda`, `Relatórios`, `Colegiados & Docentes` e `Usuários`). |
+| **`VISITANTE`** (Docente) | **Obrigatório** (`docente_id NOT NULL`, garantido pela constraint `chk_docente_visitante`) | Consulta exclusiva dos próprios dados de assiduidade e histórico de reuniões via `GET /api/indices/me`. Bloqueado (`403 Forbidden`) em rotas administrativas. | Oculta métricas globais e abas administrativas; exibe exclusivamente o painel **Minha Frequência** com o resumo de presenças, faltas, taxa de assiduidade e alertas individuais do docente logado. |
+
+### Fluxo de Autenticação e Sessão
+- **Login (`POST /api/auth/login`):** Valida `email` e `senha` (hash `bcryptjs`) e verifica se `ativo = true`. Retorna um token JWT válido por **8 horas** (`expiresIn: '8h'`) e os dados do usuário (`id`, `nome`, `email`, `role`, `docente_id`).
+- **Verificação de Sessão (`GET /api/auth/me`):** Retorna os dados atualizados do usuário autenticado e os dados do docente associado (quando aplicável).
+- **Middlewares (`backend/src/middlewares/authMiddleware.js`):**
+  - `autenticar`: Valida o cabeçalho `Authorization: Bearer <token>` e popula `req.usuario`.
+  - `autorizar(rolesPermitidos)`: Verifica se `req.usuario.role` pertence aos papéis autorizados (retorna `403` em caso negativo).
+  - `autenticarOpcional`: Extrai o usuário quando o token é enviado sem bloquear rotas públicas/híbridas.
+- **Administrador Padrão:** Na inicialização do banco (`initDatabase()`), caso ainda não exista, é criado automaticamente o administrador padrão:
+  - **E-mail:** `admin@spd.local`
+  - **Senha padrão:** `admin123` (configurável via variável de ambiente `ADMIN_DEFAULT_PASSWORD`)
+- **Frontend (`frontend/js/auth.js`):**
+  - A função `authFetch()` anexa automaticamente o token armazenado em `localStorage` (`spd_token`) e redireciona para o modal de login caso receba `401 Unauthorized`.
+  - `updateAuthUI()` alterna dinamicamente a visibilidade das abas `.tab-admin` e `.tab-visitante` conforme o perfil autenticado.
+
+---
+
+## 5. Status do Projeto & Roadmap
 
 - [x] **Etapa 1:** Modelagem de dados e scripts DDL do banco PostgreSQL (`init.sql`).
 - [x] **Etapa 2.1:** Suíte de testes TDD e API REST para **CRUD de Docentes (US1)** e controle de colegiados.
 - [x] **Etapa 2.2:** Suíte de testes TDD e API REST para **CRUD de Reuniões e Lançamento de Presenças (US2)** com recálculo transacional do índice de faltas (US4, US5, US6).
 - [x] **Etapa 2.3:** Endpoints analíticos (`/api/indices`, `/api/indices/risco`, `/api/relatorios/periodo`).
-- [x] **Etapa 3:** Desenvolvimento da interface frontend (Separado em `frontend/`, HTML5 semântico, CSS puro modular minimalista, Dark/White Mode, 3 botões hero, prevenção de falso positivo no OCR).
-- [ ] **Etapa 4:** Testes de ponta a ponta e validações finais de regras de negócio.
+- [x] **Etapa 3:** Desenvolvimento da interface frontend (Separado em `frontend/`, HTML5 semântico, CSS puro modular minimalista, Dark/White Mode, abas dinâmicas, prevenção de falso positivo no OCR).
+- [x] **Etapa 3.2:** Modularização do Frontend (CSS e JS ES Modules), Agenda Mensal com modais (Criar, Detalhes, Editar e Alterar Presenças) e Filtro de Relatórios no formato `DD/MM/AAAA`.
+- [x] **Etapa 4:** Autenticação JWT e Controle de Acesso por Perfis (`ADMIN` e `VISITANTE`/Docente) com gestão de usuários e painel individual.
 
 ---
 
-## 5. Como Executar Localmente
+## 6. Como Executar Localmente
 
 ### Pré-requisitos
 - Node.js 20+ (Recomendado 24+)
@@ -178,32 +223,89 @@ erDiagram
 
 ---
 
-## 6. Execução dos Testes Automatizados (TDD)
+## 7. Execução dos Testes Automatizados (TDD)
 
-Os testes foram desenvolvidos seguindo **Test-Driven Development (TDD)** e estão concentrados no `backend/`:
+Os testes foram desenvolvidos seguindo **Test-Driven Development (TDD)** e estão concentrados no `backend/test/`:
 
 ```bash
-# Executar suíte de testes completa (52 testes de integração)
+# Executar suíte de testes completa
 npm test
 
 # Executar testes em modo observador contínuo (watch)
 npm run test:watch
 ```
 
-**Cobertura de Testes Atual (52 testes 100% aprovados):**
-- **Docentes (US1):** 17 testes cobrindo criação atômica, unicidade SIAPE, filtros por colegiado, busca textual, atualização, exclusão em cascata e vínculo assistido de OCR.
-- **Colegiados (3NF):** 6 testes cobrindo inserção, normalização, deduplicação insensível a maiúsculas e listagem.
-- **Reuniões & Atas (US2):** 11 testes cobrindo ciclo de vida de reuniões, agendamento, conclusão e lançamento atômico de chamadas.
-- **Assiduidade & Alertas (US3, US4, US5, US6):** 8 testes cobrindo cálculo de taxas, histórico permanente de infração (3 faltas) e alerta preventivo de risco (2 faltas).
-- **Módulo OCR Local:** 9 testes cobrindo parsing de cabeçalho, heurísticas de assinatura/afastamento, reconciliação SQL e segregação de falsos positivos.
-- **OCR Imagem Real:** 1 teste de integração completo executando o motor sobre a folha real da UFPB (`test/img/teste1.png`).
+**Cobertura das Suítes de Teste:**
+- **Autenticação & Usuários (RBAC):** Testes em `test/usuarios.test.js` cobrindo login JWT, perfis `ADMIN` e `VISITANTE`, bloqueio de rotas e CRUD de usuários.
+- **Docentes (US1) & Colegiados (3NF):** Testes em `test/docentes.test.js` e `test/colegiados.test.js` cobrindo criação atômica, unicidade SIAPE, filtros por colegiado, busca textual, atualização, exclusão e vínculo assistido de OCR.
+- **Reuniões, Atas & Alteração de Presenças (US2):** Testes em `test/reunioes.test.js` e `test/presencas_alteracao.test.js` cobrindo ciclo de vida de reuniões, agendamento, conclusão, lançamento e edição atômica de chamadas com recálculo de índices.
+- **Assiduidade, Alertas & Filtro de Período (US3, US4, US5, US6):** Testes em `test/indices.test.js` e `test/relatorios_filtro_periodo.test.js` cobrindo cálculo de taxas, filtro por período `DD/MM/AAAA` e `YYYY-MM-DD`, histórico permanente de infração (3 faltas) e alerta preventivo de risco (2 faltas).
+- **Módulo OCR Local & Imagem Real:** Testes em `test/ocr.test.js` e `test/ocr_real_image.test.js` cobrindo parsing de cabeçalho, heurísticas de assinatura/afastamento, reconciliação SQL, segregação de falsos positivos e leitura sobre folha real da UFPB (`test/img/teste1.png`).
+- **Agenda, Modais e Modularização Frontend:** Testes em `test/agenda_html.test.js`, `test/agenda_css.test.js`, `test/agenda_js.test.js`, `test/agenda_modais.test.js`, `test/css_modular.test.js` e `test/js_modular.test.js`.
 
 
 ---
 
-## 7. Documentação da API REST
+## 8. Documentação da API REST
 
 ### Base URL: `http://localhost:3000/api`
+
+> **Autenticação:** Rotas protegidas exigem o cabeçalho `Authorization: Bearer <token>` obtido via `POST /api/auth/login`.
+
+---
+
+### 🔹 Autenticação (`/api/auth`)
+
+#### 1. Login
+- **Método:** `POST /api/auth/login` *(Pública)*
+- **Corpo da Requisição (JSON):**
+  ```json
+  {
+    "email": "admin@spd.local",
+    "senha": "admin123"
+  }
+  ```
+- **Respostas:**
+  - `200 OK`: Retorna `token` JWT (validade `8h`) e objeto `usuario` (`id`, `nome`, `email`, `role`, `docente_id`).
+  - `400 Bad Request`: E-mail ou senha ausentes.
+  - `401 Unauthorized`: Credenciais inválidas ou usuário desativado (`ativo = false`).
+
+#### 2. Consultar Sessão Atual
+- **Método:** `GET /api/auth/me` *(Autenticada)*
+- **Resposta:**
+  - `200 OK`: Dados do usuário autenticado e, quando perfil `VISITANTE`, os dados do docente vinculado (`docente_nome`, `docente_siape`, `docente_colegiado_id`).
+
+---
+
+### 🔹 Usuários e Perfis (`/api/usuarios`) — Restrito a `ADMIN`
+
+Todas as rotas deste recurso exigem token válido com perfil `ADMIN` (`403 Forbidden` para `VISITANTE`).
+
+#### 1. Criar Usuário
+- **Método:** `POST /api/usuarios`
+- **Corpo da Requisição (JSON):**
+  ```json
+  {
+    "nome": "Prof. Alan Turing",
+    "email": "alan.turing@ufpb.br",
+    "senha": "senha_segura",
+    "role": "VISITANTE",
+    "docente_id": 1
+  }
+  ```
+  *(Para `role: "VISITANTE"`, o campo `docente_id` é obrigatório e validado na tabela `docente`).*
+- **Respostas:** `201 Created`, `400 Bad Request`, `404 Not Found` (docente inexistente), `409 Conflict` (e-mail já cadastrado).
+
+#### 2. Listar Usuários
+- **Método:** `GET /api/usuarios`
+- **Resposta:** `200 OK` com lista de usuários e dados básicos do docente vinculado (sem expor `senha_hash`).
+
+#### 3. Atualizar / Desativar Usuário
+- **Método:** `PUT /api/usuarios/:id`
+- **Descrição:** Permite atualizar `nome`, status `ativo` (`true`/`false`) ou redefinir `senha`.
+
+#### 4. Excluir Usuário
+- **Método:** `DELETE /api/usuarios/:id`
 
 ---
 
@@ -417,6 +519,10 @@ Controla o ciclo de vida das reuniões de colegiado (agendamento, pautas, realiz
   - `200 OK`: Reunião concluída e índices atualizados com sucesso.
   - `404 Not Found`: Reunião inexistente.
 
+#### 4.1. Alterar Lista de Presenças da Reunião (Restrito a `ADMIN`)
+- **Método:** `PUT /api/reunioes/:id/presencas`
+- **Descrição:** Atualiza os registros de presença de uma reunião já lançada de forma transacional, recalculando imediatamente os índices de assiduidade e alertas de todos os docentes afetados.
+
 #### 5. Atualizar Dados da Reunião
 - **Método:** `PUT /api/reunioes/:id`
 - **Respostas:** `200 OK` com dados atualizados (pauta, link, etc.).
@@ -432,10 +538,19 @@ Controla o ciclo de vida das reuniões de colegiado (agendamento, pautas, realiz
 
 Módulo analítico que subsidia os painéis de controle, alertas visuais de risco para os secretários de colegiado e relatórios oficiais de prestação de contas.
 
-#### 1. Consulta Consolidada dos Índices
+#### 1. Consulta Consolidada dos Índices (Restrito a `ADMIN`)
 - **Método:** `GET /api/indices`
 - **Query Parameters:**
   - `colegiado_id` *(opcional)*: Filtra índices pelo colegiado.
+  - `data_inicio` e `data_fim` *(opcionais)*: Filtra e recalcula dinamicamente os índices considerando apenas reuniões concluídas no período informado (aceita `DD/MM/AAAA` ou `YYYY-MM-DD`).
+
+#### 1.1. Consulta Individual do Docente Logado (`VISITANTE`)
+- **Método:** `GET /api/indices/me` *(Autenticada)*
+- **Descrição:** Retorna exclusivamente o índice consolidado e o histórico de presenças/faltas do docente vinculado ao usuário logado (`req.usuario.docente_id`).
+- **Respostas:**
+  - `200 OK`: Métricas individuais do docente e situação de risco.
+  - `400 Bad Request`: Usuário sem `docente_id` vinculado.
+  - `404 Not Found`: Docente não encontrado.
 - **Resposta:**
   - `200 OK`: Lista consolidada de métricas de todos os docentes com flags de risco e infração histórica:
     ```json
@@ -461,7 +576,7 @@ Módulo analítico que subsidia os painéis de controle, alertas visuais de risc
 
 #### 2. Filtro de Docentes em Situação de Risco (US4)
 - **Método:** `GET /api/indices/risco`
-- **Descrição:** Filtro direto que retorna exclusivamente os docentes com **2 ou mais faltas consecutivas**, indicando que uma falta na próxima reunião incorrerá em perda de mandato/infração regimental.
+- **Descrição:** Filtro direto que retorna exclusivamente os docentes com **2 ou mais faltas consecutivas**, indicando que uma falta na próxima reunião incorrerá em infração regimental.
 - **Query Parameters:**
   - `colegiado_id` *(opcional)*: Filtra por colegiado.
 - **Resposta:**
@@ -481,12 +596,12 @@ Módulo analítico que subsidia os painéis de controle, alertas visuais de risc
     ]
     ```
 
-#### 3. Relatório Parametrizado por Período (US3 e US6)
+#### 3. Relatório Parametrizado por Período (US3 e US6) — Restrito a `ADMIN`
 - **Método:** `GET /api/relatorios/periodo`
 - **Descrição:** Realiza o cálculo dinâmico de assiduidade e volume de faltas considerando apenas as reuniões concluídas dentro do intervalo de datas especificado.
 - **Query Parameters:**
-  - `data_inicio` *(obrigatório)*: Data inicial no formato `YYYY-MM-DD`.
-  - `data_fim` *(obrigatório)*: Data final no formato `YYYY-MM-DD`.
+  - `data_inicio` *(obrigatório)*: Data inicial no formato `YYYY-MM-DD` ou `DD/MM/AAAA`.
+  - `data_fim` *(obrigatório)*: Data final no formato `YYYY-MM-DD` ou `DD/MM/AAAA`.
   - `colegiado_id` *(opcional)*: Filtro por colegiado.
 - **Respostas:**
   - `200 OK`:
@@ -593,7 +708,20 @@ Módulo de processamento óptico **100% local (Tesseract.js)** para digitalizaç
 
 ---
 
-## 8. Histórico de Incrementos (Changelog)
+## 9. Histórico de Incrementos (Changelog)
+
+### [Etapa 4 - Autenticação JWT, Perfis de Usuário (RBAC), Agenda e Filtro DD/MM/AAAA] - 13/11/2026
+- **Autenticação e Perfis (`ADMIN` e `VISITANTE`):**
+  - Criação da tabela `usuario` e enum `usuario_role` (`ADMIN`, `VISITANTE`) em `init.sql`, exigindo vínculo obrigatório (`docente_id`) para usuários visitantes.
+  - Implementação de `authController.js`, `usuariosController.js`, `authMiddleware.js` (`autenticar`, `autorizar`, `autenticarOpcional`), `authRoutes.js` e `usuariosRoutes.js`.
+  - Provisionamento automático do administrador padrão (`admin@spd.local`) na inicialização do banco.
+  - Novo módulo `frontend/js/auth.js` com modal de login, persistência de token JWT (`spd_token`), `authFetch()` e alternância dinâmica de interface por perfil (`ADMIN` vs painel exclusivo **Minha Frequência** do `VISITANTE` via `GET /api/indices/me`).
+- **Agenda Mensal e Alteração de Presenças:**
+  - Nova aba **Agenda** com calendário mensal interativo e modais para criação, visualização de detalhes, edição de reuniões e alteração da lista de presenças (`PUT /api/reunioes/:id/presencas`).
+- **Modularização do Frontend:**
+  - Separação de `style.css` em 7 folhas temáticas (`frontend/css/`) e de `app.js` em módulos ES nativos (`frontend/js/`).
+- **Relatórios com Filtro por Período (`DD/MM/AAAA`):**
+  - Atualização dos campos `#filtroDataInicio` e `#filtroDataFim` para o padrão `DD/MM/AAAA` com máscara de digitação e normalização automática para consulta efetiva por período em `GET /api/indices` e `GET /api/relatorios/periodo`.
 
 ### [Etapa 3.1 - Detecção de Grade Sobel, Decomposição de Células e Reparo de OCR] - 26/10/2026
 - **Interface Tabs Dinâmica:** Transformação do `hero-actions-grid` em cabeçalho interativo de abas (`Cadastrar Frequência`, `Presenças` e `Relatórios`), permitindo assumir a tela principal dinamicamente mantendo a identidade visual minimalista.

@@ -2,6 +2,14 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
 import pool, { initDatabase, closeDatabase } from '../src/db/index.js';
+import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from '../src/middlewares/authMiddleware.js';
+
+const adminToken = jwt.sign(
+  { id: 1, nome: 'Admin Teste', email: 'admin@spd.local', role: 'ADMIN', docente_id: null },
+  JWT_SECRET,
+  { expiresIn: '1h' }
+);
 
 describe('Alteração da Lista de Presença de Reunião (POST e PUT /api/reunioes/:id/presencas)', () => {
   let colegiadoId;
@@ -69,13 +77,16 @@ describe('Alteração da Lista de Presença de Reunião (POST e PUT /api/reunioe
 
     const res = await request(app)
       .post(`/api/reunioes/${reuniaoId}/presencas`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .send(payloadInicial);
 
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('CONCLUIDA');
 
     // Valida quórum inicial através do GET
-    const reuniaoRes = await request(app).get(`/api/reunioes/${reuniaoId}`);
+    const reuniaoRes = await request(app)
+      .get(`/api/reunioes/${reuniaoId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
     expect(reuniaoRes.status).toBe(200);
     expect(reuniaoRes.body.total_presentes).toBe(1);
     expect(reuniaoRes.body.quorum.faltas).toBe(2);
@@ -97,12 +108,15 @@ describe('Alteração da Lista de Presença de Reunião (POST e PUT /api/reunioe
 
     const res = await request(app)
       .put(`/api/reunioes/${reuniaoId}/presencas`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .send(payloadAtualizado);
 
     expect(res.status).toBe(200);
 
     // Valida quórum atualizado através do GET
-    const reuniaoRes = await request(app).get(`/api/reunioes/${reuniaoId}`);
+    const reuniaoRes = await request(app)
+      .get(`/api/reunioes/${reuniaoId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
     expect(reuniaoRes.status).toBe(200);
     expect(reuniaoRes.body.total_presentes).toBe(2);
     expect(reuniaoRes.body.quorum.presentes).toBe(2);

@@ -8,6 +8,10 @@ const router = Router();
 // Todas as rotas de reuniões exigem autenticação
 router.use(autenticar);
 
+// Rotas de avisos de justificativa: Restritas a Administradores
+router.get('/justificativas-pendentes', autorizar(['ADMIN']), reunioesController.listarJustificativasPendentes);
+router.patch('/presencas/:presencaId/validar-justificativa', autorizar(['ADMIN']), reunioesController.validarJustificativa);
+
 // Rotas de leitura: Admin tem visão completa e Visitante visualiza reuniões agendadas
 router.get('/', reunioesController.list);
 router.get('/:id', reunioesController.getById);

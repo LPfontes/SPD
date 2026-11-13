@@ -4,6 +4,7 @@
 
 import { API_BASE, escapeHtml, aplicarMascaraData } from './config.js';
 import { state } from './state.js';
+import { authFetch } from './auth.js';
 import { carregarEstatisticas } from './stats.js';
 import { carregarHistoricoReunioes } from './historico.js';
 import { carregarColegiados } from './cadastros.js';
@@ -93,7 +94,7 @@ export function initFrequenciaOcr() {
     }
 
     try {
-      const response = await fetch(`${API_BASE}/reunioes/ocr-frequencia`, {
+      const response = await authFetch(`${API_BASE}/reunioes/ocr-frequencia`, {
         method: 'POST',
         body: formData,
       });
@@ -300,7 +301,7 @@ async function adicionarNovoColegiadoOcr(nomeSugerido) {
   if (!nome || !nome.trim()) return;
 
   try {
-    const res = await fetch(`${API_BASE}/colegiados`, {
+    const res = await authFetch(`${API_BASE}/colegiados`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nome: nome.trim() }),
@@ -446,7 +447,7 @@ async function adicionarDocentesLoteOcr() {
   let sucessos = 0;
   for (const p of pendentes) {
     try {
-      const res = await fetch(`${API_BASE}/docentes`, {
+      const res = await authFetch(`${API_BASE}/docentes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -532,7 +533,7 @@ async function confirmarAtaOcr() {
 
   try {
     // 1. Cria a reunião
-    const resReuniao = await fetch(`${API_BASE}/reunioes`, {
+    const resReuniao = await authFetch(`${API_BASE}/reunioes`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -555,7 +556,7 @@ async function confirmarAtaOcr() {
     const novaReuniao = await resReuniao.json();
 
     // 2. Lança as presenças da reunião
-    const resPresencas = await fetch(`${API_BASE}/reunioes/${novaReuniao.id}/presencas`, {
+    const resPresencas = await authFetch(`${API_BASE}/reunioes/${novaReuniao.id}/presencas`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ presencas }),
@@ -597,7 +598,7 @@ export async function salvarImagemDocumento(file) {
   const formData = new FormData();
   formData.append('imagem', file);
 
-  const res = await fetch(`${API_BASE}/reunioes/upload-imagem`, {
+  const res = await authFetch(`${API_BASE}/reunioes/upload-imagem`, {
     method: 'POST',
     body: formData,
   });

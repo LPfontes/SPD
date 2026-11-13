@@ -4,6 +4,7 @@
 
 import { API_BASE, escapeHtml, normalizarDataParaIso, aplicarMascaraData } from './config.js';
 import { state } from './state.js';
+import { authFetch } from './auth.js';
 
 export function initRelatorios() {
   const inputInicio = document.getElementById('filtroDataInicio');
@@ -35,7 +36,7 @@ export async function carregarRelatorios(filtrarPeriodo = false) {
       }
     }
 
-    const res = await fetch(url);
+    const res = await authFetch(url);
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
       throw new Error(errBody.error || 'Falha ao listar dados analíticos');

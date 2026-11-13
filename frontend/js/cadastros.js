@@ -4,6 +4,7 @@
 
 import { API_BASE, escapeHtml } from './config.js';
 import { state } from './state.js';
+import { authFetch } from './auth.js';
 import { carregarEstatisticas } from './stats.js';
 
 let moduloCadastrosIniciado = false;
@@ -11,7 +12,7 @@ let buscaDocenteTimeout = null;
 
 export async function carregarColegiados() {
   try {
-    const res = await fetch(`${API_BASE}/colegiados`);
+    const res = await authFetch(`${API_BASE}/colegiados`);
     if (res.ok) {
       const data = await res.json();
       state.colegiadosList = data;
@@ -33,6 +34,21 @@ export function initModuloCadastros() {
   const formDocente = document.getElementById('formDocenteGestao');
   if (formDocente) {
     formDocente.addEventListener('submit', salvarDocenteGestao);
+  }
+
+  const btnGerarSenha = document.getElementById('btnGerarSenhaDocente');
+  if (btnGerarSenha) {
+    btnGerarSenha.addEventListener('click', gerarSenhaAleatoriaDocente);
+  }
+
+  const btnCopiarSenha = document.getElementById('btnCopiarSenhaDocente');
+  if (btnCopiarSenha) {
+    btnCopiarSenha.addEventListener('click', copiarSenhaDocente);
+  }
+
+  const btnFecharAlerta = document.getElementById('btnFecharAlertaCredenciais');
+  if (btnFecharAlerta) {
+    btnFecharAlerta.addEventListener('click', fecharAlertaCredenciaisDocente);
   }
 
   const btnToggleDocente = document.getElementById('btnToggleFormDocente');
@@ -142,8 +158,8 @@ export async function carregarColegiadosCadastrados() {
 
   try {
     const [resCols, resDocs] = await Promise.all([
-      fetch(`${API_BASE}/colegiados`),
-      fetch(`${API_BASE}/docentes`)
+      authFetch(`${API_BASE}/colegiados`),
+      authFetch(`${API_BASE}/docentes`)
     ]);
 
     if (!resCols.ok) throw new Error('Falha ao listar colegiados.');
@@ -200,7 +216,7 @@ export async function salvarNovoColegiado(e) {
   if (btn) btn.disabled = true;
 
   try {
-    const res = await fetch(`${API_BASE}/colegiados`, {
+    const res = await authFetch(`${API_BASE}/colegiados`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nome }),
@@ -230,7 +246,7 @@ export async function editarColegiado(id, nomeAtual) {
   if (!novoNome || !novoNome.trim() || novoNome.trim() === nomeAtual.trim()) return;
 
   try {
-    const res = await fetch(`${API_BASE}/colegiados/${id}`, {
+    const res = await authFetch(`${API_BASE}/colegiados/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nome: novoNome.trim() }),
@@ -258,7 +274,7 @@ export async function excluirColegiado(id, nome) {
   if (!confirma) return;
 
   try {
-    const res = await fetch(`${API_BASE}/colegiados/${id}`, {
+    const res = await authFetch(`${API_BASE}/colegiados/${id}`, {
       method: 'DELETE',
     });
 
@@ -299,7 +315,7 @@ export async function carregarDocentesCadastrados() {
   const url = `${API_BASE}/docentes${params.toString() ? '?' + params.toString() : ''}`;
 
   try {
-    const res = await fetch(url);
+    const res = await authFetch(url);
     if (!res.ok) throw new Error('Falha ao buscar docentes.');
     const docs = await res.json();
     state.docentesCadastradosList = docs;
@@ -470,7 +486,7 @@ export async function aplicarMassaColegiadoDocentes() {
   if (btn) btn.disabled = true;
 
   try {
-    const res = await fetch(`${API_BASE}/docentes/em-massa/colegiado`, {
+    const res = await authFetch(`${API_BASE}/docentes/em-massa/colegiado`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids, colegiado_id: finalColegiadoId }),
@@ -510,7 +526,7 @@ export async function excluirMassaDocentes() {
   if (btn) btn.disabled = true;
 
   try {
-    const res = await fetch(`${API_BASE}/docentes/em-massa/excluir`, {
+    const res = await authFetch(`${API_BASE}/docentes/em-massa/excluir`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids }),
@@ -544,6 +560,10 @@ export function abrirFormDocente(dados = null) {
   const inputNome = document.getElementById('inputDocenteNome');
   const inputSiape = document.getElementById('inputDocenteSiape');
   const selectCol = document.getElementById('selectDocenteColegiado');
+  const inputUsuarioEmail = document.getElementById('inputDocenteUsuarioEmail');
+  const inputUsuarioSenha = document.getElementById('inputDocenteUsuarioSenha');
+  const selectUsuarioRole = document.getElementById('selectDocenteUsuarioRole');
+  const selectUsuarioAtivo = document.getElementById('selectDocenteUsuarioAtivo');
 
   if (!card) return;
 
@@ -555,12 +575,28 @@ export function abrirFormDocente(dados = null) {
     if (inputNome) inputNome.value = dados.nome || '';
     if (inputSiape) inputSiape.value = (dados.siape && dados.siape !== '-') ? dados.siape : '';
     if (selectCol) selectCol.value = dados.colegiado_id || '';
+    if (inputUsuarioEmail) inputUsuarioEmail.value = dados.usuario_email || '';
+    if (inputUsuarioSenha) {
+      inputUsuarioSenha.value = '';
+      inputUsuarioSenha.placeholder = 'Deixe em branco para manter a atual';
+    }
+    if (selectUsuarioRole) selectUsuarioRole.value = dados.usuario_role || 'VISITANTE';
+    if (selectUsuarioAtivo) {
+      selectUsuarioAtivo.value = dados.usuario_ativo === false ? 'false' : 'true';
+    }
   } else {
     if (titulo) titulo.textContent = 'Cadastrar Novo Docente';
     if (inputId) inputId.value = '';
     if (inputNome) inputNome.value = '';
     if (inputSiape) inputSiape.value = '';
     if (selectCol) selectCol.value = '';
+    if (inputUsuarioEmail) inputUsuarioEmail.value = '';
+    if (inputUsuarioSenha) {
+      inputUsuarioSenha.value = '';
+      inputUsuarioSenha.placeholder = 'Aleatória se vazio';
+    }
+    if (selectUsuarioRole) selectUsuarioRole.value = 'VISITANTE';
+    if (selectUsuarioAtivo) selectUsuarioAtivo.value = 'true';
   }
 
   card.classList.remove('hidden');
@@ -574,16 +610,76 @@ export function fecharFormDocente() {
   if (form) form.reset();
   const inputId = document.getElementById('inputDocenteId');
   if (inputId) inputId.value = '';
+  const selectUsuarioRole = document.getElementById('selectDocenteUsuarioRole');
+  if (selectUsuarioRole) selectUsuarioRole.value = 'VISITANTE';
+  const selectUsuarioAtivo = document.getElementById('selectDocenteUsuarioAtivo');
+  if (selectUsuarioAtivo) selectUsuarioAtivo.value = 'true';
 }
 
 export async function abrirEdicaoDocente(id) {
   try {
-    const res = await fetch(`${API_BASE}/docentes/${id}`);
+    const res = await authFetch(`${API_BASE}/docentes/${id}`);
     if (!res.ok) throw new Error('Não foi possível carregar os dados do docente.');
     const docente = await res.json();
     abrirFormDocente(docente);
   } catch (err) {
     alert(`Erro: ${err.message}`);
+  }
+}
+
+export function gerarSenhaAleatoriaDocente() {
+  const inputSenha = document.getElementById('inputDocenteUsuarioSenha');
+  if (!inputSenha) return;
+  const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const bytes = new Uint8Array(10);
+  window.crypto.getRandomValues(bytes);
+  let senha = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    senha += charset[bytes[i] % charset.length];
+  }
+  inputSenha.value = senha;
+  inputSenha.focus();
+}
+
+export function exibirAlertaCredenciaisDocente({ titulo, login, senha }) {
+  const alerta = document.getElementById('alertaCredenciaisDocente');
+  const elTitulo = document.getElementById('alertaCredenciaisTitulo');
+  const elLogin = document.getElementById('alertaCredenciaisLogin');
+  const elSenha = document.getElementById('alertaCredenciaisSenha');
+  const btnCopiar = document.getElementById('btnCopiarSenhaDocente');
+  if (!alerta) return;
+
+  if (elTitulo) elTitulo.textContent = titulo;
+  if (elLogin) elLogin.textContent = login || '(sem SIAPE/e-mail)';
+  if (elSenha) elSenha.textContent = senha || '-';
+  if (btnCopiar) {
+    btnCopiar.textContent = 'Copiar senha';
+    btnCopiar.dataset.senha = senha || '';
+  }
+  alerta.classList.remove('hidden');
+}
+
+export function fecharAlertaCredenciaisDocente() {
+  const alerta = document.getElementById('alertaCredenciaisDocente');
+  if (alerta) alerta.classList.add('hidden');
+}
+
+export async function copiarSenhaDocente() {
+  const btnCopiar = document.getElementById('btnCopiarSenhaDocente');
+  const elSenha = document.getElementById('alertaCredenciaisSenha');
+  const senha = btnCopiar?.dataset.senha || elSenha?.textContent || '';
+  if (!senha || senha === '-') return;
+
+  try {
+    await navigator.clipboard.writeText(senha);
+    if (btnCopiar) {
+      btnCopiar.textContent = 'Copiado!';
+      setTimeout(() => {
+        btnCopiar.textContent = 'Copiar senha';
+      }, 2000);
+    }
+  } catch (err) {
+    alert(`Não foi possível copiar automaticamente. Senha: ${senha}`);
   }
 }
 
@@ -594,12 +690,20 @@ export async function salvarDocenteGestao(e) {
   const inputNome = document.getElementById('inputDocenteNome');
   const inputSiape = document.getElementById('inputDocenteSiape');
   const selectCol = document.getElementById('selectDocenteColegiado');
+  const inputUsuarioEmail = document.getElementById('inputDocenteUsuarioEmail');
+  const inputUsuarioSenha = document.getElementById('inputDocenteUsuarioSenha');
+  const selectUsuarioRole = document.getElementById('selectDocenteUsuarioRole');
+  const selectUsuarioAtivo = document.getElementById('selectDocenteUsuarioAtivo');
   const btnSalvar = document.getElementById('btnSalvarDocente');
 
   const id = inputId ? inputId.value.trim() : '';
   const nome = inputNome ? inputNome.value.trim() : '';
   const siape = inputSiape ? inputSiape.value.trim() : '';
   const colegiado_id = selectCol && selectCol.value ? Number(selectCol.value) : null;
+  const email = inputUsuarioEmail ? inputUsuarioEmail.value.trim() : '';
+  const senha = inputUsuarioSenha ? inputUsuarioSenha.value.trim() : '';
+  const role = selectUsuarioRole ? selectUsuarioRole.value : 'VISITANTE';
+  const ativo = selectUsuarioAtivo ? selectUsuarioAtivo.value === 'true' : true;
 
   if (!nome) {
     alert('O nome do docente é obrigatório.');
@@ -609,24 +713,48 @@ export async function salvarDocenteGestao(e) {
 
   if (btnSalvar) btnSalvar.disabled = true;
 
+  const payload = {
+    nome,
+    siape: siape || null,
+    colegiado_id,
+    email: email || null,
+    role,
+    ativo,
+  };
+  if (senha) {
+    payload.senha = senha;
+  }
+
   try {
     let res;
     if (id) {
-      res = await fetch(`${API_BASE}/docentes/${id}`, {
+      res = await authFetch(`${API_BASE}/docentes/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nome, siape: siape || null, colegiado_id }),
+        body: JSON.stringify(payload),
       });
     } else {
-      res = await fetch(`${API_BASE}/docentes`, {
+      res = await authFetch(`${API_BASE}/docentes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nome, siape: siape || null, colegiado_id }),
+        body: JSON.stringify(payload),
       });
     }
 
     if (res.ok) {
-      alert(`Docente "${nome}" ${id ? 'atualizado' : 'cadastrado'} com sucesso!`);
+      const docenteSalvo = await res.json().catch(() => ({}));
+      const titulo = `Docente "${nome}" ${id ? 'atualizado' : 'cadastrado'} com sucesso!`;
+      const senhaExibir = docenteSalvo.senha_provisoria || senha;
+      if (senhaExibir) {
+        exibirAlertaCredenciaisDocente({
+          titulo,
+          login: siape || email || '(sem SIAPE/e-mail)',
+          senha: senhaExibir,
+        });
+      } else {
+        fecharAlertaCredenciaisDocente();
+        alert(titulo);
+      }
       fecharFormDocente();
       await Promise.all([
         carregarDocentesCadastrados(),
@@ -649,7 +777,7 @@ export async function excluirDocenteGestao(id, nome) {
   if (!confirma) return;
 
   try {
-    const res = await fetch(`${API_BASE}/docentes/${id}`, {
+    const res = await authFetch(`${API_BASE}/docentes/${id}`, {
       method: 'DELETE',
     });
 

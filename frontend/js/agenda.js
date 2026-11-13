@@ -4,6 +4,7 @@
 
 import { API_BASE, escapeHtml, normalizarDataParaIso } from './config.js';
 import { state } from './state.js';
+import { authFetch } from './auth.js';
 import { abrirModalDetalhesReuniao, abrirModalNovaReuniao } from './modais.js';
 
 export const MESES_NOMES = [
@@ -55,7 +56,7 @@ export async function carregarReunioesAgenda() {
       ? `${API_BASE}/reunioes?colegiado_id=${state.agendaColegiadoId}`
       : `${API_BASE}/reunioes`;
 
-    const res = await fetch(url);
+    const res = await authFetch(url);
     if (!res.ok) throw new Error('Falha ao listar reuniões para a agenda');
 
     const reunioes = await res.json();

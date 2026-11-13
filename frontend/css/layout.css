@@ -14,16 +14,51 @@
 
 .header-container {
   margin: 0 auto;
-  padding: 0.8rem 0.8rem;
+  padding: 0.8rem 1.2rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.header-user-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  border-radius: var(--radius-sm);
+  padding: 0.3rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+.header-user-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #22c55e;
+  flex-shrink: 0;
+}
+
+.header-user-name {
+  font-weight: 600;
+  color: var(--text-white);
+}
+
+.header-user-role {
+  background-color: var(--bg-surface);
+  padding: 0.12rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
+  margin-left: auto;
 }
 
 /* Botão Alternador de Tema */
@@ -44,6 +79,72 @@
 .btn-theme-toggle:hover {
   background-color: rgba(255, 255, 255, 0.15);
   border-color: var(--text-white);
+}
+
+/* TELA DE LOGIN */
+.login-screen {
+  flex: 1;
+  width: 100%;
+  min-height: calc(100vh - 120px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background-color: var(--bg-page);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-top: 4px solid var(--primary-blue);
+  border-radius: var(--radius-md);
+  padding: 2.25rem 2rem;
+}
+
+.login-header {
+  margin-bottom: 1.5rem;
+}
+
+.login-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--primary-blue);
+  margin-bottom: 0.4rem;
+}
+
+[data-theme="dark"] .login-title {
+  color: #93c5fd;
+}
+
+.login-subtitle {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.login-error-box {
+  padding: 0.65rem 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background-color: var(--badge-falta-bg);
+  color: var(--badge-falta-text);
+  border: 1px solid var(--badge-falta-border);
+  border-radius: var(--radius-sm);
+}
+
+.login-submit-btn {
+  width: 100%;
+  padding: 0.7rem 1.25rem;
+  font-size: 0.92rem;
+  margin-top: 0.25rem;
 }
 
 /* CONTEÚDO PRINCIPAL */

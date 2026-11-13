@@ -5,6 +5,14 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import app from '../src/app.js';
 import pool from '../src/db/index.js';
+import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from '../src/middlewares/authMiddleware.js';
+
+const adminToken = jwt.sign(
+  { id: 1, nome: 'Admin Teste', email: 'admin@spd.local', role: 'ADMIN', docente_id: null },
+  JWT_SECRET,
+  { expiresIn: '1h' }
+);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -101,6 +109,7 @@ describe('Fase 4 - Modais de Reunião (Criar, Acessar/Detalhes e Editar) e Integ
 
       const res = await request(app)
         .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
         .send(payloadNovaReuniao);
 
       expect(res.status).toBe(201);
@@ -112,7 +121,8 @@ describe('Fase 4 - Modais de Reunião (Criar, Acessar/Detalhes e Editar) e Integ
 
     it('2. Deve obter os detalhes completos da reunião (Fluxo do Modal 2: GET /api/reunioes/:id)', async () => {
       const res = await request(app)
-        .get(`/api/reunioes/${reuniaoCriadaId}`);
+        .get(`/api/reunioes/${reuniaoCriadaId}`)
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
       expect(res.body.id).toBe(reuniaoCriadaId);
@@ -136,6 +146,7 @@ describe('Fase 4 - Modais de Reunião (Criar, Acessar/Detalhes e Editar) e Integ
 
       const res = await request(app)
         .put(`/api/reunioes/${reuniaoCriadaId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send(payloadEdicao);
 
       expect(res.status).toBe(200);
@@ -147,12 +158,15 @@ describe('Fase 4 - Modais de Reunião (Criar, Acessar/Detalhes e Editar) e Integ
 
     it('4. Deve excluir a reunião com sucesso (Fluxo de Exclusão do Modal 2: DELETE /api/reunioes/:id)', async () => {
       const res = await request(app)
-        .delete(`/api/reunioes/${reuniaoCriadaId}`);
+        .delete(`/api/reunioes/${reuniaoCriadaId}`)
+        .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
 
       // Confirma que não existe mais
-      const checkRes = await request(app).get(`/api/reunioes/${reuniaoCriadaId}`);
+      const checkRes = await request(app)
+        .get(`/api/reunioes/${reuniaoCriadaId}`)
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(checkRes.status).toBe(404);
     });
   });

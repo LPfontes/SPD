@@ -30,10 +30,16 @@ export async function authFetch(url, options = {}) {
 }
 
 export function abrirModalLogin(msgErro = null) {
-  const modal = document.getElementById('modalLogin');
+  const loginScreen = document.getElementById('modalLogin');
+  const mainContent = document.querySelector('.main-content');
   const msgBox = document.getElementById('msgErroLogin');
-  if (modal) {
-    modal.style.display = 'flex';
+
+  if (mainContent) {
+    mainContent.style.display = 'none';
+  }
+
+  if (loginScreen) {
+    loginScreen.style.display = 'flex';
     if (msgBox) {
       if (msgErro) {
         msgBox.textContent = msgErro;
@@ -42,14 +48,18 @@ export function abrirModalLogin(msgErro = null) {
         msgBox.style.display = 'none';
       }
     }
+    const inputSenha = document.getElementById('inputLoginSenha');
+    if (inputSenha) inputSenha.value = '';
     const inputEmail = document.getElementById('inputLoginEmail');
     if (inputEmail) setTimeout(() => inputEmail.focus(), 100);
   }
 }
 
 export function fecharModalLogin() {
-  const modal = document.getElementById('modalLogin');
-  if (modal) modal.style.display = 'none';
+  const loginScreen = document.getElementById('modalLogin');
+  const mainContent = document.querySelector('.main-content');
+  if (loginScreen) loginScreen.style.display = 'none';
+  if (mainContent) mainContent.style.display = 'block';
   const msgBox = document.getElementById('msgErroLogin');
   if (msgBox) msgBox.style.display = 'none';
 }
@@ -120,8 +130,13 @@ export function updateAuthUI() {
   const visitanteTabs = document.querySelectorAll('.tab-visitante');
   const visitanteViews = document.querySelectorAll('.tab-visitante-view');
 
+  const mainContent = document.querySelector('.main-content');
+  const loginScreen = document.getElementById('modalLogin');
+
   if (state.usuario && state.token) {
     // Usuário autenticado
+    if (loginScreen) loginScreen.style.display = 'none';
+    if (mainContent) mainContent.style.display = 'block';
     if (userBadge) userBadge.style.display = 'inline-flex';
     if (userBadgeName) userBadgeName.textContent = state.usuario.nome || state.usuario.email;
     if (userBadgeRole) {
@@ -139,6 +154,7 @@ export function updateAuthUI() {
       adminTabs.forEach(el => el.style.display = 'none');
       adminViews.forEach(el => el.style.display = 'none');
       if (sectionStats) sectionStats.style.display = 'none';
+      document.getElementById('painelAvisosJustificativas')?.classList.add('hidden');
 
       visitanteTabs.forEach(el => el.style.display = 'flex');
       visitanteViews.forEach(el => el.style.display = 'none');
@@ -149,6 +165,7 @@ export function updateAuthUI() {
     } else {
       // Visão do ADMINISTRADOR (Acesso Completo)
       adminTabs.forEach(el => el.style.display = 'flex');
+      adminViews.forEach(el => el.style.display = '');
       if (sectionStats) sectionStats.style.display = 'grid';
 
       visitanteTabs.forEach(el => el.style.display = 'none');
@@ -158,10 +175,14 @@ export function updateAuthUI() {
         window.activateTab('btnNavFrequencia');
       }
       carregarEstatisticas();
+      carregarAvisosJustificativas();
     }
   } else {
     // Usuário não autenticado
+    if (mainContent) mainContent.style.display = 'none';
+    if (loginScreen) loginScreen.style.display = 'flex';
     if (userBadge) userBadge.style.display = 'none';
+    document.getElementById('painelAvisosJustificativas')?.classList.add('hidden');
     if (btnAuthAction) {
       btnAuthAction.textContent = 'Entrar';
       btnAuthAction.onclick = () => abrirModalLogin();
@@ -214,6 +235,16 @@ export function initAuth() {
     });
   }
 
+  const formJustificar = document.getElementById('formJustificarFalta');
+  if (formJustificar) {
+    formJustificar.addEventListener('submit', enviarSolicitacaoJustificativa);
+  }
+  document.getElementById('btnFecharModalJustificarFalta')?.addEventListener('click', fecharModalJustificarFalta);
+  document.getElementById('btnCancelarJustificarFalta')?.addEventListener('click', fecharModalJustificarFalta);
+
+  window.abrirModalJustificarFalta = abrirModalJustificarFalta;
+  window.validarJustificativaAdmin = validarJustificativaAdmin;
+
   initUsuariosEvents();
 }
 
@@ -224,7 +255,7 @@ export async function carregarMinhasFaltas() {
   const tbody = document.getElementById('tbodyMinhasPresencas');
   if (!tbody) return;
 
-  tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Carregando suas presenças e faltas...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Carregando suas presenças e faltas...</td></tr>';
 
   try {
     const res = await authFetch(`${API_BASE}/indices/me`);
@@ -250,7 +281,7 @@ export async function carregarMinhasFaltas() {
     const historico = data.historico_presencas || [];
 
     if (historico.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Nenhum registro de reunião ou presença associado ao seu perfil.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Nenhum registro de reunião ou presença associado ao seu perfil.</td></tr>';
       return;
     }
 
@@ -262,6 +293,21 @@ export async function carregarMinhasFaltas() {
         badgeStatus = '<span class="badge-text badge-justificada">FALTA JUSTIFICADA</span>';
       }
 
+      let textoJustificativa = `<em>${escapeHtml(p.justificativa || '-')}</em>`;
+      if (p.status === 'FALTA' && p.justificativa_status === 'PENDENTE') {
+        textoJustificativa = `<em><span class="badge-text badge-justificada">AGUARDANDO VALIDAÇÃO</span> ${escapeHtml(p.justificativa_solicitacao || '')}</em>`;
+      } else if (p.status === 'FALTA' && p.justificativa_status === 'REJEITADA') {
+        textoJustificativa = `<em><span class="badge-text badge-falta">REJEITADA</span> ${escapeHtml(p.justificativa_solicitacao || '')}</em>`;
+      }
+
+      let acaoHtml = '—';
+      if (p.status === 'FALTA') {
+        const labelBotao = p.justificativa_status === 'PENDENTE' ? 'Alterar Justificativa' : 'Justificar Falta';
+        const numeroEscapado = escapeHtml(String(p.reuniao_numero || '-')).replace(/'/g, "\\'");
+        const solEscapada = escapeHtml(p.justificativa_solicitacao || '').replace(/'/g, "\\'");
+        acaoHtml = `<button type="button" class="btn-table-action btn-table-edit" onclick="abrirModalJustificarFalta(${Number(p.presenca_id)}, '${numeroEscapado}', '${solEscapada}')">${labelBotao}</button>`;
+      }
+
       return `
         <tr>
           <td><strong>Reunião #${escapeHtml(p.reuniao_numero || '-')}</strong></td>
@@ -269,12 +315,137 @@ export async function carregarMinhasFaltas() {
           <td><span class="badge-text ${p.reuniao_tipo === 'EXTRAORDINARIA' ? 'badge-risco' : 'badge-presente'}">${escapeHtml(p.reuniao_tipo)}</span></td>
           <td>${escapeHtml(p.reuniao_pauta || 'Pauta regular')}</td>
           <td>${badgeStatus}</td>
-          <td><em>${escapeHtml(p.justificativa || '-')}</em></td>
+          <td>${textoJustificativa}</td>
+          <td>${acaoHtml}</td>
         </tr>
       `;
     }).join('');
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="6" style="color: var(--accent-amber); text-align: center; padding: 1.5rem;">${escapeHtml(err.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="color: var(--accent-amber); text-align: center; padding: 1.5rem;">${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+export function abrirModalJustificarFalta(presencaId, reuniaoNumero, justificativaAtual = '') {
+  const modal = document.getElementById('modalJustificarFalta');
+  const inputId = document.getElementById('inputJustificarPresencaId');
+  const inputTexto = document.getElementById('inputTextoJustificativa');
+  const textoReuniao = document.getElementById('textoReuniaoJustificar');
+
+  if (!modal) return;
+  if (inputId) inputId.value = String(presencaId);
+  if (inputTexto) inputTexto.value = justificativaAtual || '';
+  if (textoReuniao) textoReuniao.textContent = `Reunião #${reuniaoNumero || '-'}: informe o motivo para análise do administrador.`;
+
+  modal.style.display = 'flex';
+  inputTexto?.focus();
+}
+
+export function fecharModalJustificarFalta() {
+  const modal = document.getElementById('modalJustificarFalta');
+  const form = document.getElementById('formJustificarFalta');
+  if (modal) modal.style.display = 'none';
+  if (form) form.reset();
+}
+
+export async function enviarSolicitacaoJustificativa(e) {
+  e.preventDefault();
+  const presencaId = document.getElementById('inputJustificarPresencaId')?.value;
+  const justificativa = document.getElementById('inputTextoJustificativa')?.value.trim();
+  const btnEnviar = document.getElementById('btnEnviarJustificativa');
+
+  if (!presencaId || !justificativa) {
+    alert('Informe o motivo da justificativa.');
+    return;
+  }
+
+  if (btnEnviar) btnEnviar.disabled = true;
+
+  try {
+    const res = await authFetch(`${API_BASE}/indices/me/presencas/${presencaId}/justificar`, {
+      method: 'POST',
+      body: JSON.stringify({ justificativa }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Falha ao enviar justificativa.');
+
+    alert('Justificativa enviada para validação do administrador.');
+    fecharModalJustificarFalta();
+    await carregarMinhasFaltas();
+  } catch (err) {
+    alert(`Erro: ${err.message}`);
+  } finally {
+    if (btnEnviar) btnEnviar.disabled = false;
+  }
+}
+
+/**
+ * Painel de Avisos de Justificativa para o ADMIN validar
+ */
+export async function carregarAvisosJustificativas() {
+  const painel = document.getElementById('painelAvisosJustificativas');
+  const lista = document.getElementById('listaAvisosJustificativas');
+  const badge = document.getElementById('badgeTotalAvisosJustificativas');
+
+  if (!painel || !lista || state.usuario?.role !== 'ADMIN') return;
+
+  try {
+    const res = await authFetch(`${API_BASE}/reunioes/justificativas-pendentes`);
+    if (!res.ok) return;
+
+    const pendentes = await res.json();
+    if (!Array.isArray(pendentes) || pendentes.length === 0) {
+      painel.classList.add('hidden');
+      lista.innerHTML = '';
+      if (badge) badge.textContent = '0 pendentes';
+      return;
+    }
+
+    painel.classList.remove('hidden');
+    if (badge) {
+      badge.textContent = `${pendentes.length} pendente${pendentes.length === 1 ? '' : 's'}`;
+    }
+
+    lista.innerHTML = pendentes.map((item) => `
+      <div class="aviso-justificativa-item" data-presenca-id="${item.presenca_id}">
+        <div class="aviso-justificativa-info">
+          <div>
+            <strong>${escapeHtml(item.docente_nome)}</strong>
+            ${item.docente_siape ? `<span class="aviso-justificativa-meta">(SIAPE: ${escapeHtml(item.docente_siape)})</span>` : ''}
+            &mdash; <strong>Reunião #${escapeHtml(item.reuniao_numero || '-')}</strong>
+            <span class="aviso-justificativa-meta">(${formatarData(item.reuniao_data)})</span>
+          </div>
+          <div>Justificativa solicitada: <em>"${escapeHtml(item.justificativa_solicitacao || '')}"</em></div>
+        </div>
+        <div class="aviso-justificativa-actions">
+          <button type="button" class="btn-table-action btn-table-edit" onclick="validarJustificativaAdmin(${Number(item.presenca_id)}, 'APROVAR')">
+            Aprovar
+          </button>
+          <button type="button" class="btn-table-action btn-table-delete" onclick="validarJustificativaAdmin(${Number(item.presenca_id)}, 'REJEITAR')">
+            Rejeitar
+          </button>
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    console.warn('Erro ao carregar avisos de justificativa:', err.message);
+  }
+}
+
+export async function validarJustificativaAdmin(presencaId, decisao) {
+  try {
+    const res = await authFetch(`${API_BASE}/reunioes/presencas/${presencaId}/validar-justificativa`, {
+      method: 'PATCH',
+      body: JSON.stringify({ decisao }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Falha ao validar justificativa.');
+
+    await Promise.all([
+      carregarAvisosJustificativas(),
+      carregarEstatisticas(),
+    ]);
+  } catch (err) {
+    alert(`Erro: ${err.message}`);
   }
 }
 

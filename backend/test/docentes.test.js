@@ -457,4 +457,96 @@ describe('CRUD de Docentes (US1)', () => {
       expect(check.rows).toHaveLength(0);
     });
   });
+
+  describe('Usuário vinculado automático e login por SIAPE', () => {
+    it('deve criar usuário VISITANTE com senha aleatória e email opcional, permitindo login pelo SIAPE', async () => {
+      const createRes = await request(app)
+        .post('/api/docentes')
+        .send({
+          nome: 'Docente Login SIAPE',
+          siape: '7771234',
+          colegiado_id: colegiadoId,
+        });
+
+      expect(createRes.status).toBe(201);
+      expect(createRes.body.senha_provisoria).toBeTruthy();
+      expect(createRes.body.usuario).toBeTruthy();
+      expect(createRes.body.usuario.email).toBeNull();
+      expect(createRes.body.usuario.role).toBe('VISITANTE');
+      expect(createRes.body.usuario.ativo).toBe(true);
+
+      const loginRes = await request(app)
+        .post('/api/auth/login')
+        .send({
+          email: '7771234',
+          senha: createRes.body.senha_provisoria,
+        });
+
+      expect(loginRes.status).toBe(200);
+      expect(loginRes.body.token).toBeTruthy();
+      expect(loginRes.body.usuario.role).toBe('VISITANTE');
+      expect(loginRes.body.usuario.siape).toBe('7771234');
+      expect(loginRes.body.usuario.docente_id).toBe(createRes.body.id);
+
+      await pool.query('DELETE FROM usuario WHERE id = $1', [createRes.body.usuario.id]);
+    });
+
+    it('deve permitir ao ADM atualizar email, senha, role e ativo do usuário via PUT /api/docentes/:id', async () => {
+      const createRes = await request(app)
+        .post('/api/docentes')
+        .send({
+          nome: 'Docente Edicao Usuario',
+          siape: '7775678',
+          colegiado_id: colegiadoId,
+        });
+
+      expect(createRes.status).toBe(201);
+      const docenteId = createRes.body.id;
+
+      const updateRes = await request(app)
+        .put(`/api/docentes/${docenteId}`)
+        .send({
+          nome: 'Docente Edicao Usuario Atualizado',
+          siape: '7775678',
+          colegiado_id: colegiadoId,
+          usuario_email: 'docente.editado@ufpb.br',
+          usuario_senha: 'NovaSenha123!',
+          usuario_role: 'ADMIN',
+          usuario_ativo: true,
+        });
+
+      expect(updateRes.status).toBe(200);
+      expect(updateRes.body.usuario_email).toBe('docente.editado@ufpb.br');
+      expect(updateRes.body.usuario_role).toBe('ADMIN');
+      expect(updateRes.body.usuario_ativo).toBe(true);
+
+      const getRes = await request(app).get(`/api/docentes/${docenteId}`);
+      expect(getRes.status).toBe(200);
+      expect(getRes.body.usuario_email).toBe('docente.editado@ufpb.br');
+      expect(getRes.body.usuario_role).toBe('ADMIN');
+      expect(getRes.body.usuario_ativo).toBe(true);
+
+      const loginByEmailRes = await request(app)
+        .post('/api/auth/login')
+        .send({
+          email: 'docente.editado@ufpb.br',
+          senha: 'NovaSenha123!',
+        });
+
+      expect(loginByEmailRes.status).toBe(200);
+      expect(loginByEmailRes.body.usuario.role).toBe('ADMIN');
+
+      const loginBySiapeRes = await request(app)
+        .post('/api/auth/login')
+        .send({
+          email: '7775678',
+          senha: 'NovaSenha123!',
+        });
+
+      expect(loginBySiapeRes.status).toBe(200);
+      expect(loginBySiapeRes.body.usuario.email).toBe('docente.editado@ufpb.br');
+
+      await pool.query('DELETE FROM usuario WHERE id = $1', [createRes.body.usuario.id]);
+    });
+  });
 });

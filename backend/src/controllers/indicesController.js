@@ -193,6 +193,10 @@ export const indicesController = {
           p.id as presenca_id,
           p.status,
           p.justificativa,
+          p.justificativa_solicitacao,
+          p.justificativa_status,
+          p.justificativa_solicitada_em,
+          p.justificativa_validada_em,
           r.id as reuniao_id,
           r.numero as reuniao_numero,
           r.data as reuniao_data,
@@ -213,6 +217,64 @@ export const indicesController = {
     } catch (err) {
       console.error('Erro ao consultar faltas do docente autenticado:', err);
       return res.status(500).json({ error: 'Erro interno ao consultar faltas do docente.' });
+    }
+  },
+
+  /**
+   * POST /api/indices/me/presencas/:presencaId/justificar
+   * Permite que o docente autenticado envie uma solicitação de justificativa para uma falta.
+   */
+  async solicitarJustificativa(req, res) {
+    try {
+      const docenteId = req.usuario?.docente_id;
+      if (!docenteId) {
+        return res.status(403).json({
+          error: 'Seu usuário não está vinculado a nenhum cadastro de docente.',
+        });
+      }
+
+      const presencaId = Number(req.params.presencaId);
+      if (isNaN(presencaId)) {
+        return res.status(400).json({ error: 'ID da presença inválido.' });
+      }
+
+      const justificativa = req.body?.justificativa ? String(req.body.justificativa).trim() : '';
+      if (!justificativa) {
+        return res.status(400).json({ error: 'Informe o texto da justificativa.' });
+      }
+
+      const presencaRes = await pool.query(
+        'SELECT id, docente_id, status FROM presenca WHERE id = $1 AND docente_id = $2',
+        [presencaId, docenteId]
+      );
+
+      if (presencaRes.rows.length === 0) {
+        return res.status(404).json({ error: 'Registro de presença não encontrado para este docente.' });
+      }
+
+      if (presencaRes.rows[0].status !== 'FALTA') {
+        return res.status(400).json({ error: 'Apenas faltas não justificadas podem receber solicitação de justificativa.' });
+      }
+
+      const updRes = await pool.query(
+        `UPDATE presenca
+         SET justificativa_solicitacao = $1,
+             justificativa_status = 'PENDENTE',
+             justificativa_solicitada_em = CURRENT_TIMESTAMP,
+             justificativa_validada_em = NULL
+         WHERE id = $2
+         RETURNING id AS presenca_id, docente_id, reuniao_id, status, justificativa,
+                   justificativa_solicitacao, justificativa_status, justificativa_solicitada_em`,
+        [justificativa, presencaId]
+      );
+
+      return res.status(200).json({
+        message: 'Justificativa enviada para validação do administrador.',
+        presenca: updRes.rows[0],
+      });
+    } catch (err) {
+      console.error('Erro ao solicitar justificativa de falta:', err);
+      return res.status(500).json({ error: 'Erro interno ao enviar justificativa.' });
     }
   }
 };

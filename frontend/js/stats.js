@@ -4,11 +4,12 @@
 
 import { API_BASE } from './config.js';
 import { state } from './state.js';
+import { authFetch } from './auth.js';
 
 export async function carregarEstatisticas() {
   try {
     // 1. Docentes
-    const resDocentes = await fetch(`${API_BASE}/docentes`);
+    const resDocentes = await authFetch(`${API_BASE}/docentes`);
     if (resDocentes.ok) {
       const docs = await resDocentes.json();
       state.docentesList = docs;
@@ -17,7 +18,7 @@ export async function carregarEstatisticas() {
     }
 
     // 2. Reuniões Concluídas
-    const resReunioes = await fetch(`${API_BASE}/reunioes?status=CONCLUIDA`);
+    const resReunioes = await authFetch(`${API_BASE}/reunioes?status=CONCLUIDA`);
     if (resReunioes.ok) {
       const reunioes = await resReunioes.json();
       const el = document.getElementById('statReunioesConcluidas');
@@ -25,7 +26,7 @@ export async function carregarEstatisticas() {
     }
 
     // 3. Indicadores de Risco de Perda de Mandato
-    const resIndices = await fetch(`${API_BASE}/indices`);
+    const resIndices = await authFetch(`${API_BASE}/indices`);
     if (resIndices.ok) {
       const indices = await resIndices.json();
       state.indicesList = indices;

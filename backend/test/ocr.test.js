@@ -2,6 +2,14 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
 import pool, { initDatabase, closeDatabase } from '../src/db/index.js';
+import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from '../src/middlewares/authMiddleware.js';
+
+const adminToken = jwt.sign(
+  { id: 1, nome: 'Admin Teste', email: 'admin@spd.local', role: 'ADMIN', docente_id: null },
+  JWT_SECRET,
+  { expiresIn: '1h' }
+);
 import {
   extrairCabecalho,
   extrairLinhasDocentes,
@@ -251,7 +259,10 @@ TÉCNICO EM CUIDADOS DE IDOSOS Liana Oliveira Biam - 1761550
         `,
       };
 
-      const response = await request(app).post('/api/reunioes/ocr-texto').send(payload);
+      const response = await request(app)
+        .post('/api/reunioes/ocr-texto')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(payload);
 
       expect(response.status).toBe(200);
       expect(response.body.sucesso).toBe(true);
@@ -282,7 +293,10 @@ TÉCNICO EM CUIDADOS DE IDOSOS Liana Oliveira Biam - 1761550
         `,
       };
 
-      const response = await request(app).post('/api/reunioes/ocr-texto').send(payload);
+      const response = await request(app)
+        .post('/api/reunioes/ocr-texto')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(payload);
 
       expect(response.status).toBe(200);
       expect(response.body.total_reconhecidos).toBe(1);
@@ -314,7 +328,9 @@ TÉCNICO EM CUIDADOS DE IDOSOS Liana Oliveira Biam - 1761550
     });
 
     it('POST /api/reunioes/ocr-frequencia - deve retornar 400 se nenhum arquivo for anexado', async () => {
-      const response = await request(app).post('/api/reunioes/ocr-frequencia');
+      const response = await request(app)
+        .post('/api/reunioes/ocr-frequencia')
+        .set('Authorization', `Bearer ${adminToken}`);
       expect(response.status).toBe(400);
       expect(response.body).toHaveProperty('error');
     });
