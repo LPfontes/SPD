@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+import bcrypt from 'bcryptjs';
 
 dotenv.config();
 
@@ -17,11 +18,30 @@ export const pool = new Pool({
 
 /**
  * Inicializa o banco de dados executando o schema SQL (init.sql)
+ * e criando o usuário administrador padrão caso ainda não exista nenhum.
  */
 export async function initDatabase() {
   const schemaPath = path.join(__dirname, 'init.sql');
   const schemaSql = fs.readFileSync(schemaPath, 'utf-8');
   await pool.query(schemaSql);
+
+  // Garante a existência do usuário Admin padrão
+  try {
+    const adminCheck = await pool.query("SELECT id FROM usuario WHERE email = $1", ['admin@spd.local']);
+    if (adminCheck.rows.length === 0) {
+      const defaultPassword = process.env.ADMIN_DEFAULT_PASSWORD || 'admin123';
+      const hash = await bcrypt.hash(defaultPassword, 10);
+      await pool.query(
+        `INSERT INTO usuario (nome, email, senha_hash, role)
+         VALUES ($1, $2, $3, 'ADMIN')
+         ON CONFLICT (email) DO NOTHING;`,
+        ['Administrador do Sistema', 'admin@spd.local', hash]
+      );
+    }
+  } catch (err) {
+    // Caso a tabela ainda esteja sendo criada em concorrência
+    console.error('Aviso ao inicializar administrador padrão:', err.message);
+  }
 }
 
 /**

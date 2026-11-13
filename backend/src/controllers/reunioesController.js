@@ -67,7 +67,11 @@ export const reunioesController = {
       `;
       const params = [];
 
-      if (status) {
+      // Se for perfil VISITANTE (Docente), restringe obrigatoriamente a reuniões AGENDADAS
+      if (req.usuario?.role === 'VISITANTE') {
+        params.push('AGENDADA');
+        query += ` AND r.status = $${params.length}`;
+      } else if (status) {
         params.push(status);
         query += ` AND r.status = $${params.length}`;
       }

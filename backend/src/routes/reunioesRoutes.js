@@ -1,20 +1,26 @@
 import { Router } from 'express';
 import reunioesController from '../controllers/reunioesController.js';
 import ocrController, { uploadMiddleware } from '../controllers/ocrController.js';
+import { autenticar, autorizar } from '../middlewares/authMiddleware.js';
 
 const router = Router();
 
-// OCR de Folha de Frequência
-router.post('/ocr-frequencia', uploadMiddleware, ocrController.processarFrequencia);
-router.post('/ocr-texto', ocrController.processarTextoBruto);
+// Todas as rotas de reuniões exigem autenticação
+router.use(autenticar);
 
-router.post('/', reunioesController.create);
+// Rotas de leitura: Admin tem visão completa e Visitante visualiza reuniões agendadas
 router.get('/', reunioesController.list);
 router.get('/:id', reunioesController.getById);
-router.put('/:id', reunioesController.update);
-router.delete('/:id', reunioesController.remove);
+
+// Rotas de escrita, gestão e OCR: Restritas a Administradores
+router.post('/ocr-frequencia', autorizar(['ADMIN']), uploadMiddleware, ocrController.processarFrequencia);
+router.post('/ocr-texto', autorizar(['ADMIN']), ocrController.processarTextoBruto);
+
+router.post('/', autorizar(['ADMIN']), reunioesController.create);
+router.put('/:id', autorizar(['ADMIN']), reunioesController.update);
+router.delete('/:id', autorizar(['ADMIN']), reunioesController.remove);
 
 // Lançamento e finalização de presenças da reunião
-router.post('/:id/presencas', reunioesController.registrarPresencas);
+router.post('/:id/presencas', autorizar(['ADMIN']), reunioesController.registrarPresencas);
 
 export default router;

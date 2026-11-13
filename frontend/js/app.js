@@ -16,7 +16,33 @@ const state = {
   docentesList: [],
   reunioesList: [],
   indicesList: [],
+  token: localStorage.getItem('spd_token') || null,
+  usuario: JSON.parse(localStorage.getItem('spd_usuario') || 'null'),
 };
+
+/**
+ * Utilitário para requisições autenticadas à API com token JWT
+ */
+async function authFetch(url, options = {}) {
+  const headers = { ...options.headers };
+  if (state.token) {
+    headers['Authorization'] = `Bearer ${state.token}`;
+  }
+  if (!headers['Content-Type'] && !(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const response = await fetch(url, { ...options, headers });
+
+  if (response.status === 401) {
+    // Sessão expirada ou token revogado
+    console.warn('Sessão expirada. Redirecionando para login.');
+    fazerLogout(false);
+    abrirModalLogin('Sua sessão expirou. Por favor, autentique-se novamente.');
+  }
+
+  return response;
+}
 
 // ============================================================================
 // 1. GERENCIADOR DE TEMAS (DARK / WHITE MODE)
@@ -67,6 +93,24 @@ function initNavigation() {
       btnId: 'btnNavRelatorios',
       secId: 'sectionRelatorios',
       onActivate: carregarRelatorios
+    },
+    {
+      btnId: 'btnNavUsuarios',
+      secId: 'sectionUsuarios',
+      onActivate: () => {
+        carregarSelectDocentes();
+        carregarListaUsuarios();
+      }
+    },
+    {
+      btnId: 'btnNavMinhaFrequencia',
+      secId: 'sectionMinhaFrequencia',
+      onActivate: carregarMinhasFaltas
+    },
+    {
+      btnId: 'btnNavReunioesAgendadas',
+      secId: 'sectionReunioesAgendadas',
+      onActivate: carregarReunioesAgendadasDocente
     }
   ];
 
@@ -92,6 +136,8 @@ function initNavigation() {
     });
   }
 
+  window.activateTab = activateTab;
+
   tabs.forEach(({ btnId }) => {
     const btn = document.getElementById(btnId);
     if (btn) {
@@ -100,9 +146,6 @@ function initNavigation() {
       });
     }
   });
-
-  // Ativa a primeira aba (Cadastrar Frequência) por padrão ao iniciar
-  activateTab('btnNavFrequencia');
 }
 
 // ============================================================================
@@ -111,7 +154,7 @@ function initNavigation() {
 async function carregarEstatisticas() {
   try {
     // 1. Docentes
-    const resDocentes = await fetch(`${API_BASE}/docentes`);
+    const resDocentes = await authFetch(`${API_BASE}/docentes`);
     if (resDocentes.ok) {
       const docs = await resDocentes.json();
       state.docentesList = docs;
@@ -123,7 +166,7 @@ async function carregarEstatisticas() {
     }
 
     // 2. Reuniões Concluídas
-    const resReunioes = await fetch(`${API_BASE}/reunioes?status=CONCLUIDA`);
+    const resReunioes = await authFetch(`${API_BASE}/reunioes?status=CONCLUIDA`);
     if (resReunioes.ok) {
       const reunioes = await resReunioes.json();
       const el = document.getElementById('statReunioesConcluidas');
@@ -131,7 +174,7 @@ async function carregarEstatisticas() {
     }
 
     // 3. Docentes em Risco (US4)
-    const resRisco = await fetch(`${API_BASE}/indices/risco`);
+    const resRisco = await authFetch(`${API_BASE}/indices/risco`);
     if (resRisco.ok) {
       const emRisco = await resRisco.json();
       const el = document.getElementById('statDocentesRisco');
@@ -171,7 +214,7 @@ function initFrequenciaOcr() {
       btnProcessar.textContent = 'Processando OCR (Aguarde)...';
 
       try {
-        const response = await fetch(`${API_BASE}/reunioes/ocr-frequencia`, {
+        const response = await authFetch(`${API_BASE}/reunioes/ocr-frequencia`, {
           method: 'POST',
           body: formData,
         });
@@ -236,7 +279,7 @@ TÉCNICO EM ENFERMAGEM Maria do Socorro Cordeiro 1289114
       `;
 
       try {
-        const response = await fetch(`${API_BASE}/reunioes/ocr-texto`, {
+        const response = await authFetch(`${API_BASE}/reunioes/ocr-texto`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -376,7 +419,7 @@ async function adicionarDocenteOcr(idx) {
       cargo: 'Membro Colegiado',
     };
 
-    const res = await fetch(`${API_BASE}/docentes/confirmar-ocr`, {
+    const res = await authFetch(`${API_BASE}/docentes/confirmar-ocr`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -422,7 +465,7 @@ async function confirmarEGravarAta() {
 
   try {
     // 1. Cria a reunião
-    const resReuniao = await fetch(`${API_BASE}/reunioes`, {
+    const resReuniao = await authFetch(`${API_BASE}/reunioes`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -458,7 +501,7 @@ async function confirmarEGravarAta() {
     });
 
     // 3. Grava presenças em lote no backend
-    const resPresencas = await fetch(`${API_BASE}/reunioes/${reuniaoId}/presencas`, {
+    const resPresencas = await authFetch(`${API_BASE}/reunioes/${reuniaoId}/presencas`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ presencas: presencasPayload }),
@@ -490,7 +533,7 @@ async function carregarHistoricoReunioes() {
   tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 1.5rem;">Carregando reuniões...</td></tr>';
 
   try {
-    const res = await fetch(`${API_BASE}/reunioes`);
+    const res = await authFetch(`${API_BASE}/reunioes`);
     if (!res.ok) throw new Error('Falha ao listar reuniões');
 
     const reunioes = await res.json();
@@ -530,7 +573,7 @@ async function carregarRelatorios() {
   tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding: 1.5rem;">Carregando dados analíticos...</td></tr>';
 
   try {
-    const res = await fetch(`${API_BASE}/indices`);
+    const res = await authFetch(`${API_BASE}/indices`);
     if (!res.ok) throw new Error('Erro ao buscar índices');
 
     const indices = await res.json();
@@ -591,11 +634,442 @@ function formatarData(dataIso) {
 }
 
 // ============================================================================
+// 7. SISTEMA DE AUTENTICAÇÃO E PERFIS (ADMIN E VISITANTE/DOCENTE)
+// ============================================================================
+function abrirModalLogin(msgErro = null) {
+  const modal = document.getElementById('modalLogin');
+  const msgBox = document.getElementById('msgErroLogin');
+  if (modal) {
+    modal.style.display = 'flex';
+    if (msgBox) {
+      if (msgErro) {
+        msgBox.textContent = msgErro;
+        msgBox.style.display = 'block';
+      } else {
+        msgBox.style.display = 'none';
+      }
+    }
+    const inputEmail = document.getElementById('inputLoginEmail');
+    if (inputEmail) setTimeout(() => inputEmail.focus(), 100);
+  }
+}
+
+function fecharModalLogin() {
+  const modal = document.getElementById('modalLogin');
+  if (modal) modal.style.display = 'none';
+  const msgBox = document.getElementById('msgErroLogin');
+  if (msgBox) msgBox.style.display = 'none';
+}
+
+function fazerLogout(solicitarConfirmacao = true) {
+  if (solicitarConfirmacao && !confirm('Deseja realmente sair da sua sessão?')) {
+    return;
+  }
+  state.token = null;
+  state.usuario = null;
+  localStorage.removeItem('spd_token');
+  localStorage.removeItem('spd_usuario');
+  updateAuthUI();
+  abrirModalLogin('Você foi desconectado com sucesso.');
+}
+
+async function realizarLogin(email, senha) {
+  const msgBox = document.getElementById('msgErroLogin');
+  const btnSubmit = document.getElementById('btnSubmeterLogin');
+
+  if (btnSubmit) {
+    btnSubmit.disabled = true;
+    btnSubmit.textContent = 'Autenticando...';
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, senha }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || 'Credenciais inválidas.');
+    }
+
+    state.token = data.token;
+    state.usuario = data.usuario;
+    localStorage.setItem('spd_token', data.token);
+    localStorage.setItem('spd_usuario', JSON.stringify(data.usuario));
+
+    fecharModalLogin();
+    updateAuthUI();
+  } catch (err) {
+    if (msgBox) {
+      msgBox.textContent = err.message;
+      msgBox.style.display = 'block';
+    }
+  } finally {
+    if (btnSubmit) {
+      btnSubmit.disabled = false;
+      btnSubmit.textContent = 'Entrar';
+    }
+  }
+}
+
+function updateAuthUI() {
+  const userBadge = document.getElementById('userBadge');
+  const userBadgeName = document.getElementById('userBadgeName');
+  const userBadgeRole = document.getElementById('userBadgeRole');
+  const btnAuthAction = document.getElementById('btnAuthAction');
+  const sectionStats = document.getElementById('sectionStatsGrid');
+
+  const adminTabs = document.querySelectorAll('.tab-admin');
+  const adminViews = document.querySelectorAll('.tab-admin-view');
+  const visitanteTabs = document.querySelectorAll('.tab-visitante');
+  const visitanteViews = document.querySelectorAll('.tab-visitante-view');
+
+  if (state.usuario && state.token) {
+    // Usuário autenticado
+    if (userBadge) userBadge.style.display = 'inline-flex';
+    if (userBadgeName) userBadgeName.textContent = state.usuario.nome || state.usuario.email;
+    if (userBadgeRole) {
+      userBadgeRole.textContent = state.usuario.role === 'ADMIN' ? 'Administrador' : 'Docente';
+      userBadgeRole.style.color = state.usuario.role === 'ADMIN' ? 'var(--primary-blue)' : 'var(--badge-presente-text)';
+    }
+
+    if (btnAuthAction) {
+      btnAuthAction.textContent = 'Sair';
+      btnAuthAction.onclick = () => fazerLogout(true);
+    }
+
+    if (state.usuario.role === 'VISITANTE') {
+      // Visão exclusiva do VISITANTE (Docente)
+      adminTabs.forEach(el => el.style.display = 'none');
+      adminViews.forEach(el => el.style.display = 'none');
+      if (sectionStats) sectionStats.style.display = 'none';
+
+      visitanteTabs.forEach(el => el.style.display = 'flex');
+      visitanteViews.forEach(el => el.style.display = 'none');
+
+      // Ativa aba padrão do docente
+      if (typeof window.activateTab === 'function') {
+        window.activateTab('btnNavMinhaFrequencia');
+      }
+    } else {
+      // Visão do ADMINISTRADOR (Acesso Completo)
+      adminTabs.forEach(el => el.style.display = 'flex');
+      if (sectionStats) sectionStats.style.display = 'grid';
+
+      visitanteTabs.forEach(el => el.style.display = 'none');
+      visitanteViews.forEach(el => el.style.display = 'none');
+
+      if (typeof window.activateTab === 'function') {
+        window.activateTab('btnNavFrequencia');
+      }
+      carregarEstatisticas();
+    }
+  } else {
+    // Usuário não autenticado
+    if (userBadge) userBadge.style.display = 'none';
+    if (btnAuthAction) {
+      btnAuthAction.textContent = 'Entrar';
+      btnAuthAction.onclick = () => abrirModalLogin();
+    }
+
+    // Por padrão esconde visitante e mantém abas gerais ou pede login
+    visitanteTabs.forEach(el => el.style.display = 'none');
+    visitanteViews.forEach(el => el.style.display = 'none');
+  }
+}
+
+async function verificarSessao() {
+  if (!state.token) {
+    updateAuthUI();
+    // Exibe modal de login inicial para facilitar acesso
+    abrirModalLogin();
+    return;
+  }
+
+  try {
+    const res = await authFetch(`${API_BASE}/auth/me`);
+    if (res.ok) {
+      const usuario = await res.json();
+      state.usuario = usuario;
+      localStorage.setItem('spd_usuario', JSON.stringify(usuario));
+      updateAuthUI();
+    } else {
+      fazerLogout(false);
+      abrirModalLogin();
+    }
+  } catch (e) {
+    console.error('Falha ao verificar sessão:', e);
+    updateAuthUI();
+  }
+}
+
+function initAuthEvents() {
+  const btnAuthAction = document.getElementById('btnAuthAction');
+  const btnFecharModal = document.getElementById('btnFecharLoginModal');
+  const formLogin = document.getElementById('formLoginModal');
+
+  if (btnFecharModal) {
+    btnFecharModal.addEventListener('click', fecharModalLogin);
+  }
+
+  if (formLogin) {
+    formLogin.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('inputLoginEmail').value.trim();
+      const senha = document.getElementById('inputLoginSenha').value;
+      realizarLogin(email, senha);
+    });
+  }
+}
+
+// ============================================================================
+// 8. PAINEL EXCLUSIVO DO DOCENTE VISITANTE (FALTAS, FREQUÊNCIA E REUNIÕES)
+// ============================================================================
+async function carregarMinhasFaltas() {
+  const tbody = document.getElementById('tbodyMinhasPresencas');
+  if (!tbody) return;
+
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Carregando suas presenças e faltas...</td></tr>';
+
+  try {
+    const res = await authFetch(`${API_BASE}/indices/me`);
+    if (!res.ok) throw new Error('Falha ao carregar seus índices de frequência');
+
+    const data = await res.json();
+
+    // Atualiza cards de métricas
+    const elPresencas = document.getElementById('statMinhasPresencas');
+    const elFaltas = document.getElementById('statMinhasFaltas');
+    const elFaltasConsecutivas = document.getElementById('statMinhasFaltasConsecutivas');
+    const elTaxa = document.getElementById('statMinhaTaxa');
+    const alertaRisco = document.getElementById('alertaPessoalRisco');
+
+    if (elPresencas) elPresencas.textContent = data.total_presencas || 0;
+    if (elFaltas) elFaltas.textContent = data.total_faltas || 0;
+    if (elFaltasConsecutivas) elFaltasConsecutivas.textContent = data.faltas_consecutivas_atuais || 0;
+    if (elTaxa) elTaxa.textContent = `${parseFloat(data.taxa_assiduidade_geral || 0).toFixed(1)}%`;
+
+    if (alertaRisco) {
+      alertaRisco.style.display = (data.faltas_consecutivas_atuais >= 2) ? 'block' : 'none';
+    }
+
+    const historico = data.historico_presencas || [];
+
+    if (historico.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Nenhum registro de reunião ou presença associado ao seu perfil.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = historico.map((p) => {
+      let badgeStatus = '<span class="badge-text badge-presente">PRESENTE</span>';
+      if (p.status === 'FALTA') {
+        badgeStatus = '<span class="badge-text badge-falta">FALTA NÃO JUSTIFICADA</span>';
+      } else if (p.status === 'JUSTIFICADA') {
+        badgeStatus = '<span class="badge-text badge-justificada">FALTA JUSTIFICADA</span>';
+      }
+
+      return `
+        <tr>
+          <td><strong>Reunião #${escapeHtml(p.reuniao_numero || '-')}</strong></td>
+          <td>${formatarData(p.reuniao_data)} às ${escapeHtml(p.reuniao_horario ? p.reuniao_horario.slice(0, 5) : '-')}</td>
+          <td><span class="badge-text ${p.reuniao_tipo === 'EXTRAORDINARIA' ? 'badge-risco' : 'badge-presente'}">${escapeHtml(p.reuniao_tipo)}</span></td>
+          <td>${escapeHtml(p.reuniao_pauta || 'Pauta regular')}</td>
+          <td>${badgeStatus}</td>
+          <td><em>${escapeHtml(p.justificativa || '-')}</em></td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="6" style="color: var(--accent-amber); text-align: center; padding: 1.5rem;">${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+async function carregarReunioesAgendadasDocente() {
+  const tbody = document.getElementById('tbodyReunioesAgendadasDocente');
+  if (!tbody) return;
+
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Buscando reuniões agendadas...</td></tr>';
+
+  try {
+    const res = await authFetch(`${API_BASE}/reunioes?status=AGENDADA`);
+    if (!res.ok) throw new Error('Falha ao listar próximas reuniões marcadas.');
+
+    const reunioes = await res.json();
+
+    if (reunioes.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Não há reuniões marcadas para o seu colegiado no momento.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = reunioes.map((r) => `
+      <tr>
+        <td><strong>#${escapeHtml(r.numero)}</strong></td>
+        <td><span class="badge-text ${r.tipo === 'EXTRAORDINARIA' ? 'badge-risco' : 'badge-presente'}">${escapeHtml(r.tipo)}</span></td>
+        <td>${formatarData(r.data)} às ${escapeHtml(r.horario ? r.horario.slice(0, 5) : '-')}</td>
+        <td>${escapeHtml(r.pauta || 'A definir')}</td>
+        <td>${r.local_link ? `<a href="${escapeHtml(r.local_link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.local_link)}</a>` : 'Sala de Reuniões Presencial'}</td>
+        <td><span class="badge-text badge-risco">AGENDADA</span></td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="6" style="color: var(--accent-amber); text-align: center; padding: 1.5rem;">${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+// ============================================================================
+// 9. GESTÃO DE USUÁRIOS E ACESSOS (PAINEL DO ADMINISTRADOR)
+// ============================================================================
+async function carregarSelectDocentes() {
+  const select = document.getElementById('inputUserDocente');
+  if (!select) return;
+
+  try {
+    const res = await authFetch(`${API_BASE}/docentes`);
+    if (!res.ok) throw new Error('Falha ao carregar lista de docentes.');
+
+    const docentes = await res.json();
+    state.docentesList = docentes;
+
+    if (docentes.length === 0) {
+      select.innerHTML = '<option value="">Nenhum docente cadastrado</option>';
+      return;
+    }
+
+    select.innerHTML = '<option value="">-- Selecione o Docente --</option>' +
+      docentes.map(d => `<option value="${d.id}">${escapeHtml(d.nome)} (SIAPE: ${escapeHtml(d.siape)})</option>`).join('');
+
+    // Preenche automaticamente o nome se selecionado
+    select.onchange = () => {
+      const selectedId = parseInt(select.value, 10);
+      const doc = docentes.find(d => d.id === selectedId);
+      const inputNome = document.getElementById('inputUserNome');
+      if (doc && inputNome && !inputNome.value) {
+        inputNome.value = doc.nome;
+      }
+    };
+  } catch (e) {
+    select.innerHTML = `<option value="">Erro ao carregar: ${escapeHtml(e.message)}</option>`;
+  }
+}
+
+async function carregarListaUsuarios() {
+  const tbody = document.getElementById('tbodyListaUsuarios');
+  if (!tbody) return;
+
+  tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Carregando usuários...</td></tr>';
+
+  try {
+    const res = await authFetch(`${API_BASE}/usuarios`);
+    if (!res.ok) throw new Error('Falha ao listar usuários.');
+
+    const usuarios = await res.json();
+
+    if (usuarios.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Nenhum usuário cadastrado.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = usuarios.map(u => `
+      <tr>
+        <td><strong>${escapeHtml(u.nome)}</strong></td>
+        <td><code>${escapeHtml(u.email)}</code></td>
+        <td>
+          <span class="badge-text ${u.role === 'ADMIN' ? 'badge-presente' : 'badge-risco'}">
+            ${u.role === 'ADMIN' ? 'ADMINISTRADOR' : 'VISITANTE (DOCENTE)'}
+          </span>
+        </td>
+        <td>${u.docente_nome ? `${escapeHtml(u.docente_nome)} (SIAPE: ${escapeHtml(u.docente_siape || '-')})` : '<em>Não aplicável</em>'}</td>
+        <td>
+          <span style="color: ${u.ativo ? 'var(--badge-presente-text)' : 'var(--badge-falta-text)'}; font-weight: 600;">
+            ${u.ativo ? 'Ativo' : 'Inativo'}
+          </span>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="5" style="color: var(--accent-amber); text-align: center; padding: 1.5rem;">${escapeHtml(e.message)}</td></tr>`;
+  }
+}
+
+function initUsuariosEvents() {
+  const roleSelect = document.getElementById('inputUserRole');
+  const campoDocente = document.getElementById('campoSelectDocente');
+  const formCriar = document.getElementById('formCriarUsuario');
+  const alertaBox = document.getElementById('alertaCriarUsuario');
+
+  if (roleSelect && campoDocente) {
+    roleSelect.addEventListener('change', () => {
+      campoDocente.style.display = (roleSelect.value === 'VISITANTE') ? 'block' : 'none';
+      const selectDocente = document.getElementById('inputUserDocente');
+      if (selectDocente) {
+        selectDocente.required = (roleSelect.value === 'VISITANTE');
+      }
+    });
+  }
+
+  if (formCriar) {
+    formCriar.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertaBox.style.display = 'none';
+
+      const role = document.getElementById('inputUserRole').value;
+      const docenteId = document.getElementById('inputUserDocente').value;
+      const nome = document.getElementById('inputUserNome').value.trim();
+      const email = document.getElementById('inputUserEmail').value.trim();
+      const senha = document.getElementById('inputUserSenha').value;
+
+      if (role === 'VISITANTE' && !docenteId) {
+        alertaBox.textContent = 'Selecione um docente para vincular ao usuário visitante.';
+        alertaBox.style.background = '#fee2e2';
+        alertaBox.style.color = '#991b1b';
+        alertaBox.style.display = 'block';
+        return;
+      }
+
+      try {
+        const res = await authFetch(`${API_BASE}/usuarios`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nome,
+            email,
+            senha,
+            role,
+            docente_id: role === 'VISITANTE' ? parseInt(docenteId, 10) : null
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Falha ao cadastrar usuário');
+
+        alertaBox.textContent = `✅ Usuário ${data.nome} (${data.role}) criado com sucesso!`;
+        alertaBox.style.background = 'var(--badge-presente-bg)';
+        alertaBox.style.color = 'var(--badge-presente-text)';
+        alertaBox.style.display = 'block';
+
+        formCriar.reset();
+        carregarListaUsuarios();
+      } catch (err) {
+        alertaBox.textContent = `❌ ${err.message}`;
+        alertaBox.style.background = '#fee2e2';
+        alertaBox.style.color = '#991b1b';
+        alertaBox.style.display = 'block';
+      }
+    });
+  }
+}
+
+// ============================================================================
 // INICIALIZAÇÃO
 // ============================================================================
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   initNavigation();
+  initAuthEvents();
+  initUsuariosEvents();
   initFrequenciaOcr();
-  carregarEstatisticas();
+  verificarSessao();
 });

@@ -14,7 +14,17 @@
        ====================================================================== -->
   <header class="app-header">
     <div class="header-container">
-      <div class="header-actions">
+      <div class="header-brand">
+        <h1 style="font-size: 1.1rem; font-weight: 700; color: var(--primary-blue); margin: 0;">SPD &bull; Colegiado</h1>
+      </div>
+      <div class="header-actions" style="display: flex; align-items: center; gap: 0.75rem;">
+        <div id="userBadge" style="display: none; font-size: 0.85rem; color: var(--text-main); font-weight: 600;">
+          <span id="userBadgeName">--</span>
+          <span id="userBadgeRole" style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; background: var(--bg-surface-alt); padding: 0.15rem 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); margin-left: 0.35rem;">--</span>
+        </div>
+        <button id="btnAuthAction" class="btn-secondary" type="button" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">
+          Entrar
+        </button>
         <button id="btnThemeToggle" class="btn-theme-toggle" type="button" aria-label="Alternar tema">
           Modo Escuro
         </button>
@@ -26,8 +36,8 @@
        CONTEÚDO PRINCIPAL (PÁGINA DE ABERTURA)
        ====================================================================== -->
   <main class="main-content">
-    <!-- Resumo Rápido de Métricas Institucionais -->
-    <section class="stats-grid">
+    <!-- Resumo Rápido de Métricas Institucionais (Visível para Admin) -->
+    <section id="sectionStatsGrid" class="stats-grid">
       <div class="stat-box">
         <div class="stat-label">Docentes Cadastrados</div>
         <div id="statTotalDocentes" class="stat-value">--</div>
@@ -49,25 +59,41 @@
 
     <!-- CABEÇALHO DE TABS (HERO ACTIONS GRID) -->
     <nav class="hero-actions-grid tabs-header" role="tablist" aria-label="Navegação em Abas">
-      <!-- 1. CADASTRAR FREQUÊNCIA -->
-      <button id="btnNavFrequencia" class="action-card-btn active" role="tab" aria-selected="true" aria-controls="sectionFrequencia" type="button">
+      <!-- ABAS DO ADMINISTRADOR -->
+      <button id="btnNavFrequencia" class="action-card-btn active tab-admin" role="tab" aria-selected="true" aria-controls="sectionFrequencia" type="button">
         <div>
           <h3 class="action-title">Cadastrar Frequência</h3>
         </div>
-        
       </button>
 
-      <!-- 2. PRESENÇAS -->
-      <button id="btnNavPresencas" class="action-card-btn" role="tab" aria-selected="false" aria-controls="sectionPresencas" type="button">
+      <button id="btnNavPresencas" class="action-card-btn tab-admin" role="tab" aria-selected="false" aria-controls="sectionPresencas" type="button">
         <div>
           <h3 class="action-title">Presenças</h3>
         </div>
       </button>
 
-      <!-- 3. RELATÓRIOS -->
-      <button id="btnNavRelatorios" class="action-card-btn" role="tab" aria-selected="false" aria-controls="sectionRelatorios" type="button">
+      <button id="btnNavRelatorios" class="action-card-btn tab-admin" role="tab" aria-selected="false" aria-controls="sectionRelatorios" type="button">
         <div>
           <h3 class="action-title">Relatórios</h3>
+        </div>
+      </button>
+
+      <button id="btnNavUsuarios" class="action-card-btn tab-admin" role="tab" aria-selected="false" aria-controls="sectionUsuarios" type="button">
+        <div>
+          <h3 class="action-title">Usuários & Acessos</h3>
+        </div>
+      </button>
+
+      <!-- ABAS DO VISITANTE (DOCENTE) -->
+      <button id="btnNavMinhaFrequencia" class="action-card-btn tab-visitante" role="tab" aria-selected="false" aria-controls="sectionMinhaFrequencia" type="button" style="display: none;">
+        <div>
+          <h3 class="action-title">Minhas Faltas & Frequência</h3>
+        </div>
+      </button>
+
+      <button id="btnNavReunioesAgendadas" class="action-card-btn tab-visitante" role="tab" aria-selected="false" aria-controls="sectionReunioesAgendadas" type="button" style="display: none;">
+        <div>
+          <h3 class="action-title">Próximas Reuniões</h3>
         </div>
       </button>
     </nav>
@@ -227,7 +253,218 @@
         </table>
       </div>
     </section>
+
+    <!-- ====================================================================
+         SEÇÃO 4 (ADMIN): GERENCIAR USUÁRIOS E ACESSOS
+         ==================================================================== -->
+    <section id="sectionUsuarios" class="view-section tab-admin-view" role="tabpanel" aria-labelledby="btnNavUsuarios">
+      <div class="section-title-bar">
+        <h3 class="section-heading">Gestão de Usuários e Acessos</h3>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 1.5rem; margin-bottom: 2rem;">
+        <!-- Formulário para Criar Login para Docente / Admin -->
+        <div style="border: 1px solid var(--border-color); padding: 1.5rem; border-radius: var(--radius-md); background-color: var(--bg-surface-alt);">
+          <h4 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary-blue);">Criar Acesso para Docente</h4>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Crie um login para o docente consultar exclusivamente sua assiduidade e reuniões marcadas.
+          </p>
+
+          <form id="formCriarUsuario" style="display: flex; flex-direction: column; gap: 0.85rem;">
+            <div>
+              <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Tipo de Usuário:</label>
+              <select id="inputUserRole" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+                <option value="VISITANTE">Visitante (Docente do Colegiado)</option>
+                <option value="ADMIN">Administrador (Acesso Completo)</option>
+              </select>
+            </div>
+
+            <div id="campoSelectDocente">
+              <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Vincular ao Docente:</label>
+              <select id="inputUserDocente" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+                <option value="">Carregando docentes...</option>
+              </select>
+            </div>
+
+            <div>
+              <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Nome de Exibição:</label>
+              <input type="text" id="inputUserNome" placeholder="Ex: Prof. Carlos Silva" required style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+            </div>
+
+            <div>
+              <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Email Institucional (Login):</label>
+              <input type="email" id="inputUserEmail" placeholder="docente@ufpb.br" required style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+            </div>
+
+            <div>
+              <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Senha Inicial Provisória:</label>
+              <input type="password" id="inputUserSenha" placeholder="Mínimo 6 caracteres" required style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+            </div>
+
+            <div id="alertaCriarUsuario" style="display: none; padding: 0.6rem; font-size: 0.85rem; border-radius: var(--radius-sm);"></div>
+
+            <button type="submit" class="action-card-btn" style="padding: 0.65rem 1rem; font-size: 0.85rem; width: auto; margin-top: 0.5rem;">
+              Salvar e Criar Login
+            </button>
+          </form>
+        </div>
+
+        <!-- Tabela de Usuários Existentes -->
+        <div style="border: 1px solid var(--border-color); padding: 1.5rem; border-radius: var(--radius-md); background-color: var(--bg-surface);">
+          <h4 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem;">Usuários do Sistema</h4>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Relação de logins de administradores e docentes visitantes autorizados.
+          </p>
+
+          <div class="table-responsive">
+            <table class="table-minimal">
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Email</th>
+                  <th>Perfil</th>
+                  <th>Docente Vinculado</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyListaUsuarios">
+                <tr>
+                  <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Carregando usuários...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SEÇÃO 5 (VISITANTE): MINHAS FALTAS E HISTÓRICO DE FREQUÊNCIA
+         ==================================================================== -->
+    <section id="sectionMinhaFrequencia" class="view-section tab-visitante-view" role="tabpanel" aria-labelledby="btnNavMinhaFrequencia" style="display: none;">
+      <div class="section-title-bar">
+        <h3 class="section-heading">Meu Painel de Assiduidade e Faltas</h3>
+      </div>
+
+      <!-- Resumo Individual de Frequência do Docente -->
+      <section class="stats-grid" style="margin-bottom: 1.5rem;">
+        <div class="stat-box">
+          <div class="stat-label">Minhas Presenças</div>
+          <div id="statMinhasPresencas" class="stat-value">--</div>
+          <div class="stat-note">Reuniões comparecidas</div>
+        </div>
+
+        <div class="stat-box stat-risco">
+          <div class="stat-label">Minhas Faltas</div>
+          <div id="statMinhasFaltas" class="stat-value">--</div>
+          <div class="stat-note" id="statMinhasFaltasNota">Faltas não justificadas</div>
+        </div>
+
+        <div class="stat-box">
+          <div class="stat-label">Faltas Consecutivas</div>
+          <div id="statMinhasFaltasConsecutivas" class="stat-value">--</div>
+          <div class="stat-note">Nas últimas reuniões</div>
+        </div>
+
+        <div class="stat-box stat-sucesso">
+          <div class="stat-label">Taxa de Assiduidade</div>
+          <div id="statMinhaTaxa" class="stat-value">--%</div>
+          <div class="stat-note">Aproveitamento geral</div>
+        </div>
+      </section>
+
+      <!-- Alerta Pessoal se estiver em risco -->
+      <div id="alertaPessoalRisco" class="alert-box-warning" style="display: none; margin-bottom: 1.5rem; background: #fff7ed; border-left: 4px solid var(--accent-amber); padding: 1rem; border-radius: var(--radius-sm);">
+        <strong style="color: #c2410c;">Atenção Regimental:</strong> Você atingiu 2 faltas consecutivas. Pelo regimento da UFPB, nova ausência injustificada na próxima sessão poderá acarretar perda de mandato ou advertência de colegiado.
+      </div>
+
+      <!-- Detalhamento Individual de Reuniões e Presenças -->
+      <h4 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem;">Histórico Individual por Reunião</h4>
+      <div class="table-responsive">
+        <table class="table-minimal">
+          <thead>
+            <tr>
+              <th>Reunião</th>
+              <th>Data e Horário</th>
+              <th>Tipo</th>
+              <th>Pauta</th>
+              <th>Minha Situação</th>
+              <th>Justificativa Registrada</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyMinhasPresencas">
+            <tr>
+              <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Carregando suas presenças...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SEÇÃO 6 (VISITANTE): PRÓXIMAS REUNIÕES MARCADAS
+         ==================================================================== -->
+    <section id="sectionReunioesAgendadas" class="view-section tab-visitante-view" role="tabpanel" aria-labelledby="btnNavReunioesAgendadas" style="display: none;">
+      <div class="section-title-bar">
+        <h3 class="section-heading">Próximas Reuniões Marcadas do Colegiado</h3>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table-minimal">
+          <thead>
+            <tr>
+              <th>Número</th>
+              <th>Tipo</th>
+              <th>Data e Horário</th>
+              <th>Pauta Convocada</th>
+              <th>Local / Link de Acesso</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyReunioesAgendadasDocente">
+            <tr>
+              <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Carregando reuniões marcadas...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
     </div> <!-- .tabs-container -->
+
+  </main>
+
+  <!-- ======================================================================
+       MODAL DE AUTENTICAÇÃO (LOGIN)
+       ====================================================================== -->
+  <div id="modalLogin" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 9999; align-items: center; justify-content: center;">
+    <div style="background: var(--bg-surface); padding: 2rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); width: 90%; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+      <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem; color: var(--primary-blue);">Acesso ao SPD</h3>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+        Entre com suas credenciais de Administrador ou Docente Visitante.
+      </p>
+
+      <form id="formLoginModal" style="display: flex; flex-direction: column; gap: 1rem;">
+        <div>
+          <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Email:</label>
+          <input type="email" id="inputLoginEmail" placeholder="ex: docente@ufpb.br" required style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+        </div>
+
+        <div>
+          <label style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Senha:</label>
+          <input type="password" id="inputLoginSenha" placeholder="Digite sua senha" required style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; background: var(--bg-surface); color: var(--text-main);">
+        </div>
+
+        <div id="msgErroLogin" style="display: none; padding: 0.5rem; font-size: 0.8rem; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; border-radius: var(--radius-sm);"></div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.5rem;">
+          <button id="btnFecharLoginModal" class="btn-secondary" type="button">Cancelar</button>
+          <button id="btnSubmeterLogin" class="action-card-btn" type="submit" style="padding: 0.55rem 1.25rem; font-size: 0.85rem; width: auto;">
+            Entrar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   </main>
 

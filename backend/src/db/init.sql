@@ -69,6 +69,32 @@ CREATE TABLE IF NOT EXISTS indice_faltas_docente (
     ultima_atualizacao TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Perfis de Acesso de Usuários (RBAC)
+DO $$ BEGIN
+    CREATE TYPE usuario_role AS ENUM ('ADMIN', 'VISITANTE');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+CREATE TABLE IF NOT EXISTS usuario (
+    id SERIAL PRIMARY KEY,
+    nome VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    senha_hash VARCHAR(255) NOT NULL,
+    role usuario_role NOT NULL DEFAULT 'VISITANTE',
+    docente_id INTEGER NULL REFERENCES docente(id) ON DELETE CASCADE,
+    ativo BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_docente_visitante CHECK (
+        (role = 'VISITANTE' AND docente_id IS NOT NULL) OR 
+        (role = 'ADMIN')
+    )
+);
+
+CREATE INDEX IF NOT EXISTS idx_usuario_email ON usuario(email);
+CREATE INDEX IF NOT EXISTS idx_usuario_docente_id ON usuario(docente_id);
+
 -- Colegiados padrão para testes e demonstração inicial
 INSERT INTO colegiado (nome) VALUES 
     ('Colegiado de Engenharia de Software'),

@@ -93,6 +93,97 @@ export const indicesController = {
       return res.status(500).json({ error: 'Erro interno ao consultar docentes em risco.' });
     }
   },
+
+  /**
+   * GET /api/indices/me
+   * Consulta exclusiva das faltas e índice do docente logado (perfil VISITANTE)
+   */
+  async getMe(req, res) {
+    try {
+      const docenteId = req.usuario?.docente_id;
+
+      if (!docenteId) {
+        return res.status(400).json({ error: 'Nenhum docente associado a este usuário.' });
+      }
+
+      // Consulta índice do docente
+      const indiceResult = await pool.query(
+        `SELECT 
+          i.docente_id,
+          d.nome,
+          d.siape,
+          d.colegiado_id,
+          c.nome AS colegiado_nome,
+          i.total_reunioes_convocadas,
+          i.total_presencas,
+          i.total_faltas,
+          i.total_justificadas,
+          i.faltas_consecutivas_atuais,
+          i.atingiu_tres_faltas_historico,
+          i.taxa_assiduidade_geral,
+          i.ultima_atualizacao,
+          (i.faltas_consecutivas_atuais >= 2) AS em_situacao_risco
+        FROM indice_faltas_docente i
+        JOIN docente d ON i.docente_id = d.id
+        JOIN colegiado c ON d.colegiado_id = c.id
+        WHERE i.docente_id = $1`,
+        [docenteId]
+      );
+
+      if (indiceResult.rows.length === 0) {
+        // Se ainda não tiver índice gerado, busca dados básicos do docente
+        const docResult = await pool.query(
+          `SELECT d.id as docente_id, d.nome, d.siape, d.colegiado_id, c.nome as colegiado_nome
+           FROM docente d JOIN colegiado c ON d.colegiado_id = c.id WHERE d.id = $1`,
+          [docenteId]
+        );
+        if (docResult.rows.length === 0) {
+          return res.status(404).json({ error: 'Docente não encontrado.' });
+        }
+        return res.status(200).json({
+          ...docResult.rows[0],
+          total_reunioes_convocadas: 0,
+          total_presencas: 0,
+          total_faltas: 0,
+          total_justificadas: 0,
+          faltas_consecutivas_atuais: 0,
+          atingiu_tres_faltas_historico: false,
+          taxa_assiduidade_geral: 0,
+          em_situacao_risco: false,
+          historico_presencas: []
+        });
+      }
+
+      const indice = indiceResult.rows[0];
+
+      // Consulta histórico de presenças / faltas com reuniões correspondentes
+      const presencasResult = await pool.query(
+        `SELECT 
+          p.id as presenca_id,
+          p.status,
+          p.justificativa,
+          r.id as reuniao_id,
+          r.numero as reuniao_numero,
+          r.data as reuniao_data,
+          r.horario as reuniao_horario,
+          r.tipo as reuniao_tipo,
+          r.pauta as reuniao_pauta,
+          r.local_link as reuniao_local_link
+         FROM presenca p
+         JOIN reuniao r ON p.reuniao_id = r.id
+         WHERE p.docente_id = $1
+         ORDER BY r.data DESC, r.numero DESC`,
+        [docenteId]
+      );
+
+      indice.historico_presencas = presencasResult.rows;
+
+      return res.status(200).json(indice);
+    } catch (err) {
+      console.error('Erro ao consultar faltas do docente autenticado:', err);
+      return res.status(500).json({ error: 'Erro interno ao consultar faltas do docente.' });
+    }
+  }
 };
 
 export default indicesController;

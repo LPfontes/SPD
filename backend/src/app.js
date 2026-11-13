@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import authRoutes from './routes/authRoutes.js';
+import usuariosRoutes from './routes/usuariosRoutes.js';
 import docentesRoutes from './routes/docentesRoutes.js';
 import colegiadosRoutes from './routes/colegiadosRoutes.js';
 import reunioesRoutes from './routes/reunioesRoutes.js';
@@ -20,6 +22,8 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, '../../frontend')));
 
 // Rotas da API REST
+app.use('/api/auth', authRoutes);
+app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/docentes', docentesRoutes);
 app.use('/api/colegiados', colegiadosRoutes);
 app.use('/api/reunioes', reunioesRoutes);
