@@ -5,12 +5,14 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import bcrypt from 'bcryptjs';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Carrega backend/.env (independente do cwd) e .env da raiz se existir
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 dotenv.config();
 
 const { Pool } = pg;
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const isTestEnvironment = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
 
@@ -38,17 +40,31 @@ export async function initDatabase() {
   const schemaSql = fs.readFileSync(schemaPath, 'utf-8');
   await pool.query(schemaSql);
 
-  // Garante a existência do usuário Admin padrão
+  // Garante a existência do usuário Admin definido nas variáveis de ambiente
   try {
-    const adminCheck = await pool.query("SELECT id FROM usuario WHERE email = $1", ['admin@spd.local']);
+    const adminName = (process.env.ADMIN_NAME || 'Administrador do Sistema').trim();
+    const adminEmail = (process.env.ADMIN_EMAIL || 'admin@spd.local').trim().toLowerCase();
+    const adminPassword =
+      process.env.ADMIN_PASSWORD || process.env.ADMIN_DEFAULT_PASSWORD || 'admin123';
+
+    const adminCheck = await pool.query('SELECT id FROM usuario WHERE LOWER(email) = $1', [
+      adminEmail,
+    ]);
     if (adminCheck.rows.length === 0) {
-      const defaultPassword = process.env.ADMIN_DEFAULT_PASSWORD || 'admin123';
-      const hash = await bcrypt.hash(defaultPassword, 10);
+      const hash = await bcrypt.hash(adminPassword, 10);
       await pool.query(
-        `INSERT INTO usuario (nome, email, senha_hash, role)
-         VALUES ($1, $2, $3, 'ADMIN')
+        `INSERT INTO usuario (nome, email, senha_hash, role, ativo)
+         VALUES ($1, $2, $3, 'ADMIN', true)
          ON CONFLICT (email) DO NOTHING;`,
-        ['Administrador do Sistema', 'admin@spd.local', hash]
+        [adminName, adminEmail, hash]
+      );
+    } else if (!isTestEnvironment && process.env.ADMIN_SYNC_ON_START === 'true') {
+      const hash = await bcrypt.hash(adminPassword, 10);
+      await pool.query(
+        `UPDATE usuario
+         SET nome = $1, senha_hash = $2, role = 'ADMIN', ativo = true, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3`,
+        [adminName, hash, adminCheck.rows[0].id]
       );
     }
   } catch (err) {

@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+.git
+.gitignore
+.env
+**/.env
+*.log
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/uploads_test
+frontend/dist
+coverage
+*.traineddata
+*.traineddata.gz
