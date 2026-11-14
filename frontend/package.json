@@ -1,11 +1,13 @@
 {
   "name": "spd-frontend",
   "version": "1.0.0",
-  "description": "Frontend Vanilla Minimalista para o Sistema de Presença Docente (SPD)",
+  "description": "Frontend React + Vite para o Sistema de Presença Docente (SPD)",
   "type": "module",
   "scripts": {
-    "dev": "npx serve -p 5000 .",
-    "start": "npx serve -p 5000 ."
+    "dev": "vite --port 5000",
+    "build": "vite build",
+    "preview": "vite preview --port 5000",
+    "start": "vite preview --port 5000"
   },
   "keywords": [
     "spd",
@@ -13,5 +15,13 @@
     "vanilla-js"
   ],
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.0",
+    "vite": "^8.3.8"
+  }
 }

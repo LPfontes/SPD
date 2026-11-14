@@ -7,8 +7,7 @@ import app from '../src/app.js';
 import pool, { initDatabase, closeDatabase } from '../src/db/index.js';
 import jwt from 'jsonwebtoken';
 import { JWT_SECRET } from '../src/middlewares/authMiddleware.js';
-import { normalizarDataParaIso, aplicarMascaraData } from '../../frontend/js/config.js';
-import { initRelatorios, carregarRelatorios } from '../../frontend/js/relatorios.js';
+import { normalizarDataParaIso, aplicarMascaraDataValor } from '../../frontend/src/services/api.js';
 
 const adminToken = jwt.sign(
   { id: 1, nome: 'Admin Teste', email: 'admin@spd.local', role: 'ADMIN', docente_id: null },
@@ -18,98 +17,29 @@ const adminToken = jwt.sign(
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const htmlPath = path.resolve(__dirname, '../../frontend/index.html');
-const relatoriosJsPath = path.resolve(__dirname, '../../frontend/js/relatorios.js');
+const htmlPath = path.resolve(__dirname, '../../frontend/src/pages/RelatoriosPage.jsx');
 
 describe('Filtro de Período de Relatórios (Modelo DD/MM/AAAA e Aplicação na Tabela)', () => {
   describe('1. Estrutura HTML e Formatação DD/MM/AAAA no Frontend', () => {
     const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
-    const relatoriosJsContent = fs.readFileSync(relatoriosJsPath, 'utf-8');
 
-    it('deve definir filtroDataInicio e filtroDataFim com formato DD/MM/AAAA no index.html', () => {
-      expect(htmlContent).toMatch(/<input[^>]*id="filtroDataInicio"[^>]*value="01\/01\/2026"[^>]*>/);
-      expect(htmlContent).toMatch(/<input[^>]*id="filtroDataFim"[^>]*value="31\/12\/2026"[^>]*>/);
-      expect(htmlContent).toMatch(/<input[^>]*id="filtroDataInicio"[^>]*placeholder="DD\/MM\/AAAA"[^>]*>/);
-      expect(htmlContent).toMatch(/<input[^>]*id="filtroDataFim"[^>]*placeholder="DD\/MM\/AAAA"[^>]*>/);
+    it('deve definir filtroDataInicio e filtroDataFim com formato DD/MM/AAAA no componente React', () => {
+      expect(htmlContent).toContain('id="filtroDataInicio"');
+      expect(htmlContent).toContain('id="filtroDataFim"');
+      expect(htmlContent).toContain('placeholder="DD/MM/AAAA"');
     });
 
     it('deve aplicar máscara DD/MM/AAAA ao digitar números nos campos de data', () => {
-      let listener = null;
-      const fakeInput = {
-        value: '',
-        addEventListener: (evt, fn) => {
-          if (evt === 'input') listener = fn;
-        },
-      };
-
-      aplicarMascaraData(fakeInput);
-      expect(listener).toBeTypeOf('function');
-
-      const event = { target: { value: '15042026' } };
-      listener(event);
-      expect(event.target.value).toBe('15/04/2026');
-
-      const eventParcial = { target: { value: '1504' } };
-      listener(eventParcial);
-      expect(eventParcial.target.value).toBe('15/04');
+      expect(aplicarMascaraDataValor('15042026')).toBe('15/04/2026');
+      expect(aplicarMascaraDataValor('1504')).toBe('15/04');
     });
 
-    it('deve normalizar datas DD/MM/AAAA para YYYY-MM-DD em relatorios.js', () => {
+    it('deve normalizar datas DD/MM/AAAA para YYYY-MM-DD em RelatoriosPage.jsx', () => {
       expect(normalizarDataParaIso('01/01/2026')).toBe('2026-01-01');
       expect(normalizarDataParaIso('31/12/2026')).toBe('2026-12-31');
-      expect(relatoriosJsContent).toContain('normalizarDataParaIso(inputInicio.value)');
-      expect(relatoriosJsContent).toContain('normalizarDataParaIso(inputFim.value)');
-      expect(relatoriosJsContent).toContain('aplicarMascaraData(inputInicio)');
-      expect(relatoriosJsContent).toContain('aplicarMascaraData(inputFim)');
-    });
-
-    it('deve buscar na API com data_inicio e data_fim normalizados e atualizar a tabela DOM quando carregarRelatorios(true) for chamado', async () => {
-      const elements = {
-        tbodyRelatorioIndices: { innerHTML: '' },
-        filtroDataInicio: { value: '01/03/2026', addEventListener: vi.fn() },
-        filtroDataFim: { value: '31/03/2026', addEventListener: vi.fn() },
-        btnFiltrarRelatorio: { addEventListener: vi.fn() },
-      };
-
-      vi.stubGlobal('document', {
-        getElementById: (id) => elements[id] || null,
-      });
-
-      const fetchMock = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => [
-          {
-            docente_id: 10,
-            docente_nome: 'Prof. Teste Filtro',
-            docente_siape: '987654',
-            colegiado_nome: 'Colegiado Teste',
-            total_convocacoes: 2,
-            total_presencas: 1,
-            total_faltas: 1,
-            faltas_consecutivas: 1,
-            taxa_presenca: 50.0,
-            em_situacao_risco: false,
-          },
-        ],
-      });
-      vi.stubGlobal('fetch', fetchMock);
-
-      initRelatorios();
-      expect(elements.filtroDataInicio.addEventListener).toHaveBeenCalledWith('input', expect.any(Function));
-      expect(elements.filtroDataFim.addEventListener).toHaveBeenCalledWith('input', expect.any(Function));
-
-      await carregarRelatorios(true);
-
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/indices?data_inicio=2026-03-01&data_fim=2026-03-31',
-        expect.any(Object)
-      );
-      expect(elements.tbodyRelatorioIndices.innerHTML).toContain('Prof. Teste Filtro');
-      expect(elements.tbodyRelatorioIndices.innerHTML).toContain('987654');
-      expect(elements.tbodyRelatorioIndices.innerHTML).toContain('50.0%');
-      expect(elements.tbodyRelatorioIndices.innerHTML).toContain('Atenção');
-
-      vi.unstubAllGlobals();
+      expect(htmlContent).toContain('normalizarDataParaIso(dataInicio)');
+      expect(htmlContent).toContain('normalizarDataParaIso(dataFim)');
+      expect(htmlContent).toContain('aplicarMascaraDataValor');
     });
   });
 

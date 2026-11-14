@@ -12,6 +12,8 @@ router.post('/em-massa/excluir', docentesController.excluirEmMassa);
 router.delete('/em-massa', docentesController.excluirEmMassa);
 
 router.get('/', docentesController.list);
+router.get('/:id/presencas', docentesController.getPresencas);
+router.put('/:id/presencas', docentesController.updatePresencas);
 router.get('/:id', docentesController.getById);
 router.put('/:id', docentesController.update);
 router.delete('/:id', docentesController.remove);

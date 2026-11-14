@@ -30,8 +30,12 @@ app.use(express.json());
 // Servir uploads de imagens e folhas de presença/atas
 app.use('/uploads', express.static(uploadsDir));
 app.use(express.static(uploadsDir));
-// Servir frontend se hospedado em conjunto com o backend
-app.use(express.static(path.join(__dirname, '../../frontend')));
+// Servir frontend React buildado (dist) se existir, senão pasta frontend
+const frontendDistDir = path.join(__dirname, '../../frontend/dist');
+const frontendDir = fs.existsSync(frontendDistDir)
+  ? frontendDistDir
+  : path.join(__dirname, '../../frontend');
+app.use(express.static(frontendDir));
 
 // Rotas da API REST
 app.use('/api/auth', authRoutes);

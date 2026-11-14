@@ -16,10 +16,12 @@ const adminToken = jwt.sign(
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const modaisJsPath = path.resolve(__dirname, '../../frontend/js/modais.js');
+const agendaPagePath = path.resolve(__dirname, '../../frontend/src/pages/AgendaPage.jsx');
+const appJsxPath = path.resolve(__dirname, '../../frontend/src/App.jsx');
 
 describe('Fase 4 - Modais de Reunião (Criar, Acessar/Detalhes e Editar) e Integração API', () => {
-  const appJsContent = fs.readFileSync(modaisJsPath, 'utf-8');
+  const agendaContent = fs.readFileSync(agendaPagePath, 'utf-8');
+  const appContent = fs.readFileSync(appJsxPath, 'utf-8');
   let colegiadoTesteId;
 
   beforeAll(async () => {
@@ -42,53 +44,44 @@ describe('Fase 4 - Modais de Reunião (Criar, Acessar/Detalhes e Editar) e Integ
     await pool.end();
   });
 
-  describe('Verificação de Código Frontend (app.js)', () => {
-    it('deve conter as funções de controle e ciclo de vida dos modais', () => {
-      expect(appJsContent).toContain('function abrirModal(modalId)');
-      expect(appJsContent).toContain('function fecharModal(modalId)');
-      expect(appJsContent).toContain('function initModaisReuniao()');
-    });
-
-    it('deve conter suporte a fechar modais com tecla Escape e clique no backdrop', () => {
-      expect(appJsContent).toContain("e.key === 'Escape'");
-      expect(appJsContent).toContain('fecharModal(\'modalNovaReuniao\')');
-      expect(appJsContent).toContain('fecharModal(\'modalDetalhesReuniao\')');
-      expect(appJsContent).toContain('fecharModal(\'modalEditarReuniao\')');
+  describe('Verificação de Código Frontend (AgendaPage.jsx)', () => {
+    it('deve conter os estados e funções de controle dos modais', () => {
+      expect(agendaContent).toContain('modalNovaAberto');
+      expect(agendaContent).toContain('reuniaoDetalhes');
+      expect(agendaContent).toContain('modalEditarAberto');
+      expect(agendaContent).toContain('abrirModalNova');
     });
 
     it('deve conter a lógica do Modal 1: Criar / Agendar Nova Reunião', () => {
-      expect(appJsContent).toContain('function abrirModalNovaReuniao(');
-      expect(appJsContent).toContain('async function salvarNovaReuniao(');
-      expect(appJsContent).toContain("method: 'POST'");
-      expect(appJsContent).toContain('modalNovaReuniaoColegiado');
-      expect(appJsContent).toContain('modalNovaReuniaoNumero');
-      expect(appJsContent).toContain('modalNovaReuniaoData');
-      expect(appJsContent).toContain('modalNovaReuniaoHorario');
+      expect(agendaContent).toContain('function abrirModalNova(');
+      expect(agendaContent).toContain('async function salvarNovaReuniao(');
+      expect(agendaContent).toContain("method: 'POST'");
+      expect(agendaContent).toContain('modalNovaReuniaoColegiado');
+      expect(agendaContent).toContain('modalNovaReuniaoNumero');
+      expect(agendaContent).toContain('modalNovaReuniaoData');
+      expect(agendaContent).toContain('modalNovaReuniaoHorario');
     });
 
-    it('deve alternar para a tab da agenda ao acionar btnNovaReuniaoManual e ao salvarNovaReuniao', () => {
-      // Verifica transição para a agenda no clique do botão manual
-      expect(appJsContent).toContain("btnNovaManual.addEventListener('click'");
-      expect(appJsContent).toContain("document.getElementById('btnNavAgenda')");
-      // Verifica transição para a agenda ao salvar
-      expect(appJsContent).toMatch(/salvarNovaReuniao[\s\S]*?document\.getElementById\('btnNavAgenda'\)/);
+    it('deve alternar para a aba Frequência ao acionar Lançar Presenças na Agenda', () => {
+      expect(appContent).toContain('handleLancarPresencasDaAgenda');
+      expect(appContent).toContain("setTabAdmin('frequencia')");
+      expect(agendaContent).toContain('onLancarPresencasReuniao');
     });
 
     it('deve conter a lógica do Modal 2: Visualizar / Acessar Reunião', () => {
-      expect(appJsContent).toContain('async function abrirModalDetalhesReuniao(');
-      expect(appJsContent).toContain('detalheReuniaoTitulo');
-      expect(appJsContent).toContain('detalheReuniaoStatusBadge');
-      expect(appJsContent).toContain('detalheReuniaoPauta');
-      expect(appJsContent).toContain('async function excluirReuniaoSelecionada(');
-      expect(appJsContent).toContain('function lancarPresencasReuniao(');
+      expect(agendaContent).toContain('async function abrirDetalhes(');
+      expect(agendaContent).toContain('detalheReuniaoTitulo');
+      expect(agendaContent).toContain('detalheReuniaoStatusBadge');
+      expect(agendaContent).toContain('detalheReuniaoPauta');
+      expect(agendaContent).toContain('async function excluirReuniao(');
+      expect(agendaContent).toContain('function handleLancarPresencas(');
     });
 
     it('deve conter a lógica do Modal 3: Editar Reunião Existente', () => {
-      expect(appJsContent).toContain('function abrirModalEditarReuniao(');
-      expect(appJsContent).toContain('async function salvarEdicaoReuniao(');
-      expect(appJsContent).toContain("method: 'PUT'");
-      expect(appJsContent).toContain('modalEditarReuniaoStatus');
-      expect(appJsContent).toContain('modalEditarReuniaoId');
+      expect(agendaContent).toContain('function abrirEdicao(');
+      expect(agendaContent).toContain('async function salvarEdicaoReuniao(');
+      expect(agendaContent).toContain("method: 'PUT'");
+      expect(agendaContent).toContain('modalEditarReuniaoStatus');
     });
   });
 

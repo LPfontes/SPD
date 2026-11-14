@@ -260,3 +260,8 @@ tr.row-selected {
 [data-theme="dark"] tr.row-selected {
   background-color: rgba(59, 130, 246, 0.18) !important;
 }
+
+btn-group {
+  display: flex;
+  gap: 6px;
+}

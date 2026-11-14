@@ -1,0 +1,53 @@
+import { useAuth } from '../context/AuthContext.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
+
+export default function Header() {
+  const { isAuthenticated, isAdmin, usuario, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+
+  return (
+    <header className="app-header">
+      <div className="header-container">
+        <div className="header-titles">
+          <h1 className="app-title">Sistema de Presença Docente (SPD)</h1>
+          <span className="app-subtitle">Gestão de Assiduidade de Colegiado • UFPB</span>
+        </div>
+        <div className="header-actions">
+          {isAuthenticated && (
+            <div id="userBadge" className="header-user-badge">
+              <span className="header-user-status-dot" aria-hidden="true"></span>
+              <span id="userBadgeName" className="header-user-name">
+                {usuario?.nome || usuario?.email}
+              </span>
+              <span
+                id="userBadgeRole"
+                className="header-user-role"
+                style={{ color: isAdmin ? 'var(--primary-blue)' : 'var(--badge-presente-text)' }}
+              >
+                {isAdmin ? 'Administrador' : 'Docente'}
+              </span>
+              <button
+                id="btnAuthAction"
+                type="button"
+                className="btn-theme-toggle"
+                onClick={logout}
+              >
+                Sair
+              </button>
+            </div>
+          )}
+          <button
+            id="btnThemeToggle"
+            className="btn-theme-toggle"
+            type="button"
+            aria-label="Alternar tema claro/escuro"
+            onClick={toggleTheme}
+          >
+            {theme === 'dark' ? 'Modo Claro' : 'Modo Escuro'}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+

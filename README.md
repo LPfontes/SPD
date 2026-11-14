@@ -36,11 +36,13 @@ SPD/
 │   ├── vitest.config.js      # Configuração Vitest para testes de integração
 │   └── package.json          # Dependências do backend
 │
-├── frontend/                 # Interface Web Minimalista Modular (Vanilla HTML5 / CSS3 / JS ES Modules)
-│   ├── index.html            # Página principal, abas dinâmicas por perfil, agenda e modais
+├── frontend/                 # Interface Web Minimalista em React + Vite
+│   ├── index.html            # Ponto de entrada HTML da SPA React
+│   ├── vite.config.js        # Configuração do Vite (build para dist/ e proxy /api)
 │   ├── css/                  # Módulos CSS temáticos (base, layout, frequencia, agenda, relatorios, cadastros, tabelas, style.css)
-│   ├── js/                   # Módulos ES nativos (app, auth, agenda, cadastros, config, frequencia, historico, modais, navigation, relatorios, state, stats, theme)
-│   └── package.json          # Configuração e scripts de inicialização do frontend
+│   ├── src/                  # Código-fonte React (App.jsx, main.jsx, components/, context/, pages/, services/)
+│   ├── dist/                 # Bundle de produção gerado por npm run build:frontend (servido pelo backend)
+│   └── package.json          # Dependências (react, react-dom, vite) e scripts do frontend
 │
 ├── docker-compose.yml        # Infraestrutura de banco PostgreSQL 16
 └── package.json              # Orquestrador monorepo da raiz com scripts integrados
@@ -61,7 +63,7 @@ SPD/
 - **Backend:** Node.js (v24+ / ESM), Express.js, JWT (`jsonwebtoken`), `bcryptjs` (hash de senhas), Tesseract.js (OCR local), Sharp (processamento e convolução de imagem), Multer, pg (node-postgres).
 - **Banco de Dados:** PostgreSQL 16 (Docker Compose).
 - **Testes & TDD:** Vitest + Supertest.
-- **Frontend:** Vanilla HTML5 semântico, Vanilla CSS3 modular (Design Minimalista, Cores `#284977`, `#D0E0F7`, `#ff9900`, sem glassmorphism, zero ícones, Dark Mode e White Mode) e Vanilla JavaScript ES6+ (ES Modules nativos).
+- **Frontend:** React 19 + Vite 8, CSS3 modular minimalista (Cores `#284977`, `#D0E0F7`, `#ff9900`, sem glassmorphism, zero ícones, Dark Mode e White Mode).
 
 
 ---
@@ -164,9 +166,9 @@ O sistema implementa autenticação baseada em **JWT (JSON Web Token)** com cont
 - **Administrador Padrão:** Na inicialização do banco (`initDatabase()`), caso ainda não exista, é criado automaticamente o administrador padrão:
   - **E-mail:** `admin@spd.local`
   - **Senha padrão:** `admin123` (configurável via variável de ambiente `ADMIN_DEFAULT_PASSWORD`)
-- **Frontend (`frontend/js/auth.js`):**
-  - A função `authFetch()` anexa automaticamente o token armazenado em `localStorage` (`spd_token`) e redireciona para o modal de login caso receba `401 Unauthorized`.
-  - `updateAuthUI()` alterna dinamicamente a visibilidade das abas `.tab-admin` e `.tab-visitante` conforme o perfil autenticado.
+- **Frontend ([api.js](frontend/src/services/api.js) e [AuthContext.jsx](frontend/src/context/AuthContext.jsx)):**
+  - A função `authFetch()` anexa automaticamente o token armazenado em `localStorage` (`spd_token`) e limpa a sessão caso receba `401 Unauthorized`.
+  - `AuthContext` controla o usuário autenticado e os componentes de navegação alternam dinamicamente as abas de `ADMIN` e a visão exclusiva de `VISITANTE`.
 
 ---
 
@@ -179,6 +181,7 @@ O sistema implementa autenticação baseada em **JWT (JSON Web Token)** com cont
 - [x] **Etapa 3:** Desenvolvimento da interface frontend (Separado em `frontend/`, HTML5 semântico, CSS puro modular minimalista, Dark/White Mode, abas dinâmicas, prevenção de falso positivo no OCR).
 - [x] **Etapa 3.2:** Modularização do Frontend (CSS e JS ES Modules), Agenda Mensal com modais (Criar, Detalhes, Editar e Alterar Presenças) e Filtro de Relatórios no formato `DD/MM/AAAA`.
 - [x] **Etapa 4:** Autenticação JWT e Controle de Acesso por Perfis (`ADMIN` e `VISITANTE`/Docente) com gestão de usuários e painel individual.
+- [x] **Etapa 5:** Migração completa do Frontend para **React + Vite**, geração/cópia de senha aleatória no cadastro de docentes, solicitação e validação de justificativas de faltas, consulta/edição de presenças por docente e exclusão de reuniões no histórico.
 
 ---
 
@@ -195,31 +198,27 @@ O sistema implementa autenticação baseada em **JWT (JSON Web Token)** com cont
    docker compose up -d
    ```
 
-2. **Instalação das dependências:**
+2. **Instalação das dependências e build do frontend:**
    ```bash
    npm install
+   npm --prefix frontend install
+   npm run build:frontend
    ```
 
-3. **Opção A: Executar Backend e Frontend Integrados (Padrão):**
+3. **Opção A: Executar via Servidor Integrado (Produção / `http://localhost:3000`):**
+   ```bash
+   npm start
+   # ou em modo watch no backend:
+   npm run dev:backend
+   ```
+   - O servidor iniciará em `http://localhost:3000` e servirá automaticamente o bundle compilado em `frontend/dist/`.
+
+4. **Opção B: Executar Frontend (Vite HMR) e Backend Separadamente (Desenvolvimento):**
    ```bash
    npm run dev
    ```
-   - O servidor iniciará em `http://localhost:3000`.
-   - Acesse o sistema completo no navegador: **`http://localhost:3000`** (o backend serve o frontend automaticamente).
-
-4. **Opção B: Executar Frontend e Backend Separadamente:**
-   - **Backend:**
-     ```bash
-     npm run dev:backend
-     # ou: cd backend && npm run dev
-     ```
-     API REST disponível em `http://localhost:3000/api`.
-   - **Frontend:**
-     ```bash
-     npm run dev:frontend
-     # ou: cd frontend && npx serve -p 5000 .
-     ```
-     Interface Web acessível de forma isolada em `http://localhost:5000`.
+   - **Backend:** `http://localhost:3000/api` (`npm run dev:backend`).
+   - **Frontend (Vite):** servidor de desenvolvimento com hot-reload (`npm run dev:frontend`) e proxy para `/api`.
 
 ---
 
@@ -709,6 +708,19 @@ Módulo de processamento óptico **100% local (Tesseract.js)** para digitalizaç
 ---
 
 ## 9. Histórico de Incrementos (Changelog)
+
+### [Etapa 5 - Migração para React + Vite, Justificativas e Gestão de Presenças] - 14/11/2026
+- **Migração do Frontend para React + Vite:**
+  - Reestruturação completa de `frontend/js/` para componentes, contextos (`AuthContext`, `ThemeContext`) e páginas React em `frontend/src/` com build via Vite para `frontend/dist/` (servido automaticamente pelo Express em `http://localhost:3000`).
+  - Alinhamento das classes CSS em todos os componentes (`Header`, `LoginScreen`, `AgendaPage`, `CadastrosPage`, `FrequenciaPage`, `PresencasPage`, `RelatoriosPage`, `VisitanteMinhasFaltasPage`, `AvisosJustificativas` e `ModalPresencasReuniao`).
+- **Gestão de Senhas no Cadastro de Docentes:**
+  - Botão para geração de senha aleatória no formulário de docente (`CadastrosPage`) e alerta pós-cadastro com botão para copiar a senha gerada.
+- **Fluxo de Justificativas de Faltas:**
+  - Coluna de ação e modal para o docente visitante solicitar justificativa de falta (`POST /api/indices/me/presencas/:presencaId/justificar`).
+  - Painel de avisos de justificativas pendentes (`AvisosJustificativas`) para aprovação ou rejeição pelo administrador.
+- **Consulta/Edição de Presenças por Docente e Exclusão no Histórico:**
+  - Novos endpoints `GET /api/docentes/:id/presencas` e `PUT /api/docentes/:id/presencas` com recálculo transacional em `indice_faltas_docente`, acessíveis pelo botão **Presenças** na tabela de docentes (`CadastrosPage`).
+  - Botão **Excluir** na listagem de reuniões (`PresencasPage` / `tbodyListaReunioes`).
 
 ### [Etapa 4 - Autenticação JWT, Perfis de Usuário (RBAC), Agenda e Filtro DD/MM/AAAA] - 13/11/2026
 - **Autenticação e Perfis (`ADMIN` e `VISITANTE`):**

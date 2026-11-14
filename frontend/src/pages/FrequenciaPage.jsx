@@ -1,0 +1,767 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  API_BASE,
+  aplicarMascaraDataValor,
+  authFetch,
+  formatarDataParaBr,
+  normalizarDataParaIso,
+} from '../services/api.js';
+
+export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada, onDataChanged }) {
+  const fileInputRef = useRef(null);
+  const [colegiados, setColegiados] = useState([]);
+  const [docentes, setDocentes] = useState([]);
+
+  const [ocrCarregando, setOcrCarregando] = useState(false);
+  const [ocrStatusMsg, setOcrStatusMsg] = useState('');
+  const [painelAberto, setPainelAberto] = useState(false);
+  const [modoManual, setModoManual] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [backendImgUrl, setBackendImgUrl] = useState(null);
+  const [zoom, setZoom] = useState(1.0);
+
+  // Metadados da reunião
+  const [reuniaoNumero, setReuniaoNumero] = useState('');
+  const [reuniaoData, setReuniaoData] = useState('');
+  const [reuniaoHorario, setReuniaoHorario] = useState('14:00');
+  const [reuniaoTipo, setReuniaoTipo] = useState('ORDINARIA');
+  const [colegiadoId, setColegiadoId] = useState('');
+  const [reuniaoIdExistente, setReuniaoIdExistente] = useState(null);
+
+  // Novo colegiado inline
+  const [formNovoColAberto, setFormNovoColAberto] = useState(false);
+  const [novoColNome, setNovoColNome] = useState('');
+
+  // Lista de presenças extraídas/manuais
+  const [linhasPresenca, setLinhasPresenca] = useState([]);
+  const [salvando, setSalvando] = useState(false);
+
+  const carregarBases = useCallback(async () => {
+    try {
+      const [resCol, resDoc] = await Promise.all([
+        authFetch(`${API_BASE}/colegiados`),
+        authFetch(`${API_BASE}/docentes`),
+      ]);
+      if (resCol.ok) setColegiados(await resCol.json());
+      if (resDoc.ok) setDocentes(await resDoc.json());
+    } catch (err) {
+      console.warn('Erro ao carregar colegiados/docentes:', err.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    carregarBases();
+  }, [carregarBases]);
+
+  // Se veio de "Lançar Presenças" de uma reunião agendada na Agenda
+  useEffect(() => {
+    if (!reuniaoAgendada) return;
+    setModoManual(true);
+    setPainelAberto(true);
+    setPreviewUrl('');
+    setBackendImgUrl(null);
+    setReuniaoIdExistente(reuniaoAgendada.id || null);
+    setReuniaoNumero(String(reuniaoAgendada.numero || ''));
+    setReuniaoData(formatarDataParaBr(reuniaoAgendada.data));
+    setReuniaoHorario(reuniaoAgendada.horario ? String(reuniaoAgendada.horario).slice(0, 5) : '14:00');
+    setReuniaoTipo(reuniaoAgendada.tipo || 'ORDINARIA');
+    setColegiadoId(reuniaoAgendada.colegiado_id ? String(reuniaoAgendada.colegiado_id) : '');
+
+    if (docentes.length > 0 && reuniaoAgendada.colegiado_id) {
+      const docsCol = docentes.filter(
+        (d) => String(d.colegiado_id) === String(reuniaoAgendada.colegiado_id)
+      );
+      setLinhasPresenca(
+        docsCol.map((d, idx) => ({
+          key: `doc-${d.id}-${idx}`,
+          docente_id: d.id,
+          nome: d.nome,
+          siape: d.siape || '',
+          status: 'PRESENTE',
+          justificativa: '',
+          naoEncontrado: false,
+        }))
+      );
+    }
+    if (onClearReuniaoAgendada) onClearReuniaoAgendada();
+  }, [reuniaoAgendada, docentes, onClearReuniaoAgendada]);
+
+  async function salvarImagemDocumento(file) {
+    const formData = new FormData();
+    formData.append('imagem', file);
+    const res = await authFetch(`${API_BASE}/reunioes/upload-imagem`, {
+      method: 'POST',
+      body: formData,
+    });
+    if (!res.ok) return null;
+    return res.json();
+  }
+
+  async function processarArquivoOcr(file) {
+    if (!file) return;
+    const objUrl = URL.createObjectURL(file);
+    setPreviewUrl(objUrl);
+    setZoom(1.0);
+    setOcrCarregando(true);
+    setOcrStatusMsg('Analisando cabeçalho e docentes na ata...');
+
+    const formData = new FormData();
+    formData.append('imagem', file);
+    if (colegiadoId) formData.append('colegiado_id', colegiadoId);
+
+    try {
+      const response = await authFetch(`${API_BASE}/reunioes/ocr-frequencia`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.error || 'Falha ao processar arquivo OCR.');
+      }
+
+      const data = await response.json();
+
+      salvarImagemDocumento(file)
+        .then((uploadRes) => {
+          if (uploadRes?.imagem_url) setBackendImgUrl(uploadRes.imagem_url);
+        })
+        .catch(() => {});
+
+      setModoManual(false);
+      setPainelAberto(true);
+      setReuniaoIdExistente(null);
+      setReuniaoNumero(String(data.reuniao_sugerida?.numero || ''));
+      setReuniaoData(formatarDataParaBr(data.reuniao_sugerida?.data || ''));
+      setReuniaoHorario(data.reuniao_sugerida?.horario || '14:00');
+      setReuniaoTipo(data.reuniao_sugerida?.tipo || 'ORDINARIA');
+      if (data.colegiado_id) setColegiadoId(String(data.colegiado_id));
+
+      const extraidos = (data.presencas || []).map((item, idx) => ({
+        key: `ocr-${idx}`,
+        docente_id: item.docente_id ? String(item.docente_id) : '',
+        nome: item.nome_lido || item.docente_nome || '',
+        siape: item.siape_lido || '',
+        status: item.status_sugerido || 'PRESENTE',
+        justificativa: item.justificativa || '',
+        naoEncontrado: !item.docente_id,
+      }));
+      setLinhasPresenca(extraidos);
+      setOcrStatusMsg('OCR concluído! Confira os dados abaixo.');
+    } catch (err) {
+      alert(`Erro no OCR: ${err.message}`);
+      setOcrStatusMsg('');
+    } finally {
+      setOcrCarregando(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }
+
+  function abrirLancamentoManual() {
+    setModoManual(true);
+    setPainelAberto(true);
+    setPreviewUrl('');
+    setBackendImgUrl(null);
+    setReuniaoIdExistente(null);
+    setReuniaoNumero('');
+    setReuniaoData(formatarDataParaBr(new Date().toISOString().slice(0, 10)));
+    setReuniaoHorario('14:00');
+    setReuniaoTipo('ORDINARIA');
+    setOcrStatusMsg('');
+
+    const colAtual = colegiadoId || (colegiados[0]?.id ? String(colegiados[0].id) : '');
+    setColegiadoId(colAtual);
+
+    const docsFiltrados = colAtual
+      ? docentes.filter((d) => String(d.colegiado_id) === String(colAtual))
+      : docentes;
+
+    setLinhasPresenca(
+      docsFiltrados.map((d, idx) => ({
+        key: `manual-${d.id}-${idx}`,
+        docente_id: String(d.id),
+        nome: d.nome,
+        siape: d.siape || '',
+        status: 'PRESENTE',
+        justificativa: '',
+        naoEncontrado: false,
+      }))
+    );
+  }
+
+  function handleChangeColegiado(novoColId) {
+    setColegiadoId(novoColId);
+    if (modoManual && novoColId) {
+      const docsFiltrados = docentes.filter((d) => String(d.colegiado_id) === String(novoColId));
+      setLinhasPresenca(
+        docsFiltrados.map((d, idx) => ({
+          key: `manual-${d.id}-${idx}`,
+          docente_id: String(d.id),
+          nome: d.nome,
+          siape: d.siape || '',
+          status: 'PRESENTE',
+          justificativa: '',
+          naoEncontrado: false,
+        }))
+      );
+    }
+  }
+
+  async function criarColegiadoInline() {
+    const nome = novoColNome.trim();
+    if (!nome) return;
+    try {
+      const res = await authFetch(`${API_BASE}/colegiados`, {
+        method: 'POST',
+        body: JSON.stringify({ nome }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Falha ao criar colegiado.');
+      }
+      const novoCol = await res.json();
+      await carregarBases();
+      setColegiadoId(String(novoCol.id));
+      setNovoColNome('');
+      setFormNovoColAberto(false);
+    } catch (err) {
+      alert(`Erro: ${err.message}`);
+    }
+  }
+
+  async function cadastrarDocenteLinha(idx) {
+    const linha = linhasPresenca[idx];
+    if (!linha || !linha.nome.trim()) {
+      alert('Nome do docente não pode ser vazio.');
+      return;
+    }
+    try {
+      const res = await authFetch(`${API_BASE}/docentes`, {
+        method: 'POST',
+        body: JSON.stringify({
+          nome: linha.nome.trim(),
+          siape: linha.siape.trim() || null,
+          colegiado_id: colegiadoId ? Number(colegiadoId) : null,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Erro ao cadastrar docente.');
+      }
+      const novoDoc = await res.json();
+      await carregarBases();
+      setLinhasPresenca((prev) =>
+        prev.map((item, i) =>
+          i === idx
+            ? {
+                ...item,
+                docente_id: String(novoDoc.id),
+                naoEncontrado: false,
+              }
+            : item
+        )
+      );
+      alert(
+        novoDoc.senha_provisoria
+          ? `Docente "${novoDoc.nome}" cadastrado! Senha gerada: ${novoDoc.senha_provisoria}`
+          : `Docente "${novoDoc.nome}" cadastrado!`
+      );
+    } catch (err) {
+      alert(`Erro: ${err.message}`);
+    }
+  }
+
+  function adicionarLinhaManual() {
+    setLinhasPresenca((prev) => [
+      ...prev,
+      {
+        key: `extra-${Date.now()}`,
+        docente_id: '',
+        nome: '',
+        siape: '',
+        status: 'PRESENTE',
+        justificativa: '',
+        naoEncontrado: false,
+      },
+    ]);
+  }
+
+  function atualizarLinha(idx, campo, valor) {
+    setLinhasPresenca((prev) =>
+      prev.map((item, i) => {
+        if (i !== idx) return item;
+        const atualizado = { ...item, [campo]: valor };
+        if (campo === 'docente_id' && valor) {
+          const docEnc = docentes.find((d) => String(d.id) === String(valor));
+          if (docEnc) {
+            atualizado.nome = docEnc.nome;
+            atualizado.siape = docEnc.siape || '';
+            atualizado.naoEncontrado = false;
+          }
+        }
+        return atualizado;
+      })
+    );
+  }
+
+  async function confirmarESalvar() {
+    const dataIso = normalizarDataParaIso(reuniaoData);
+    if (!reuniaoNumero.trim() || !dataIso || !colegiadoId) {
+      alert('Preencha Colegiado, Número e Data da reunião (DD/MM/AAAA).');
+      return;
+    }
+
+    const presencas = linhasPresenca
+      .filter((l) => l.docente_id)
+      .map((l) => ({
+        docente_id: Number(l.docente_id),
+        status: l.status,
+        justificativa: l.justificativa?.trim() || null,
+      }));
+
+    if (presencas.length === 0) {
+      alert('Nenhum docente válido associado para registrar presença.');
+      return;
+    }
+
+    setSalvando(true);
+    try {
+      let targetReuniaoId = reuniaoIdExistente;
+
+      if (targetReuniaoId) {
+        const resUpd = await authFetch(`${API_BASE}/reunioes/${targetReuniaoId}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            numero: Number(reuniaoNumero),
+            tipo: reuniaoTipo,
+            data: dataIso,
+            horario: reuniaoHorario || null,
+            status: 'CONCLUIDA',
+            colegiado_id: Number(colegiadoId),
+          }),
+        });
+        if (!resUpd.ok) {
+          const err = await resUpd.json().catch(() => ({}));
+          throw new Error(err.error || 'Falha ao atualizar reunião.');
+        }
+      } else {
+        const resReuniao = await authFetch(`${API_BASE}/reunioes`, {
+          method: 'POST',
+          body: JSON.stringify({
+            numero: Number(reuniaoNumero),
+            tipo: reuniaoTipo,
+            data: dataIso,
+            horario: reuniaoHorario || null,
+            status: 'CONCLUIDA',
+            colegiado_id: Number(colegiadoId),
+            folha_frequencia_url: backendImgUrl || null,
+            imagem_ata_url: backendImgUrl || null,
+          }),
+        });
+        if (!resReuniao.ok) {
+          const err = await resReuniao.json().catch(() => ({}));
+          throw new Error(err.error || 'Falha ao salvar reunião.');
+        }
+        const novaReuniao = await resReuniao.json();
+        targetReuniaoId = novaReuniao.id;
+      }
+
+      const resPresencas = await authFetch(`${API_BASE}/reunioes/${targetReuniaoId}/presencas`, {
+        method: 'POST',
+        body: JSON.stringify({ presencas }),
+      });
+      if (!resPresencas.ok) {
+        const err = await resPresencas.json().catch(() => ({}));
+        throw new Error(err.error || 'Falha ao registrar lista de presenças.');
+      }
+
+      alert(`Reunião #${reuniaoNumero} e assiduidade dos docentes gravadas com sucesso!`);
+      setPainelAberto(false);
+      setPreviewUrl('');
+      setBackendImgUrl(null);
+      setReuniaoIdExistente(null);
+      setOcrStatusMsg('');
+      if (onDataChanged) onDataChanged();
+    } catch (err) {
+      alert(`Erro ao confirmar presenças: ${err.message}`);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <section
+      id="sectionFrequencia"
+      className="view-section active tab-admin-view"
+      role="tabpanel"
+      aria-labelledby="btnNavFrequencia"
+    >
+      <div className="frequencia-options-grid">
+        <div
+          id="cardDropOcr"
+          className="option-card option-card-alt"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const file = e.dataTransfer?.files?.[0];
+            if (file) processarArquivoOcr(file);
+          }}
+        >
+          <h4 className="option-card-title">Importar Imagem Presença</h4>
+          <p className="option-card-desc">
+            Selecione uma imagem (.png, .jpg) ou documento escaneado da ata para leitura automática
+            de presenças via OCR.
+          </p>
+          <div className="option-card-actions">
+            <input
+              ref={fileInputRef}
+              type="file"
+              id="inputOcrFile"
+              accept="image/*,.pdf"
+              className="visually-hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) processarArquivoOcr(f);
+              }}
+            />
+            <button
+              id="btnProcessarOcr"
+              className="action-card-btn btn-processar-action"
+              type="button"
+              disabled={ocrCarregando}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {ocrCarregando ? 'Processando OCR...' : 'Selecionar e Processar Imagem'}
+            </button>
+            <span id="ocrStatusMsg" className="ocr-status-feedback">
+              {ocrStatusMsg}
+            </span>
+          </div>
+        </div>
+
+        <div className="option-card">
+          <h4 className="option-card-title">Nova Reunião</h4>
+          <p className="option-card-desc">
+            Preencha os dados da reunião e faça o registro das presenças e faltas diretamente na
+            grade de chamada.
+          </p>
+          <button
+            id="btnAbrirManual"
+            className="btn-primary btn-nova-reuniao-action"
+            type="button"
+            onClick={abrirLancamentoManual}
+          >
+            + Nova Reunião
+          </button>
+        </div>
+      </div>
+
+      {painelAberto && (
+        <div id="painelConferenciaOcr" className="ocr-conferencia-section">
+          <div className="gestao-card-header">
+            <h4 id="tituloPainelConferencia" className="ocr-conferencia-heading">
+              {modoManual ? 'Registro Manual de Reunião e Chamada' : 'Conferência da Folha Lida'}
+            </h4>
+            <button
+              id="btnFecharConferencia"
+              className="btn-close-form"
+              type="button"
+              aria-label="Fechar painel"
+              onClick={() => setPainelAberto(false)}
+            >
+              &times;
+            </button>
+          </div>
+
+          <div className={previewUrl ? 'ocr-split-view' : ''}>
+            {previewUrl && (
+              <div id="colPreviewImagemOcr" className="ocr-image-viewer-card">
+                <div className="ocr-image-viewer-header">
+                  <span className="ocr-image-viewer-title">Documento Original</span>
+                  <div className="ocr-zoom-controls">
+                    <button
+                      type="button"
+                      id="btnZoomOut"
+                      className="btn-zoom"
+                      onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
+                    >
+                      -
+                    </button>
+                    <span id="zoomLevelText" className="zoom-level-text">
+                      {Math.round(zoom * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      id="btnZoomIn"
+                      className="btn-zoom"
+                      onClick={() => setZoom((z) => Math.min(3.0, z + 0.25))}
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      id="btnZoomReset"
+                      className="btn-zoom-reset"
+                      onClick={() => setZoom(1.0)}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+                <div className="ocr-image-scroll-wrapper">
+                  <img
+                    id="imgPreviaOcr"
+                    className="ocr-preview-img"
+                    src={previewUrl}
+                    alt="Prévia da Ata"
+                    style={{ '--zoom-scale': zoom }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className="ocr-metadata-toolbar">
+                <div className="ocr-metadata-grid">
+                  <div className="filtro-form-group">
+                    <label className="filtro-field-label" htmlFor="ocrReuniaoNumero">
+                      Nº Reunião
+                    </label>
+                    <input
+                      type="text"
+                      id="ocrReuniaoNumero"
+                      className="filtro-field-input"
+                      placeholder="Ex: 31"
+                      value={reuniaoNumero}
+                      onChange={(e) => setReuniaoNumero(e.target.value)}
+                    />
+                  </div>
+                  <div className="filtro-form-group">
+                    <label className="filtro-field-label" htmlFor="ocrReuniaoData">
+                      Data (DD/MM/AAAA)
+                    </label>
+                    <input
+                      type="text"
+                      id="ocrReuniaoData"
+                      className="filtro-field-input"
+                      placeholder="DD/MM/AAAA"
+                      maxLength="10"
+                      value={reuniaoData}
+                      onChange={(e) => setReuniaoData(aplicarMascaraDataValor(e.target.value))}
+                    />
+                  </div>
+                  <div className="filtro-form-group">
+                    <label className="filtro-field-label" htmlFor="ocrReuniaoHorario">
+                      Horário
+                    </label>
+                    <input
+                      type="time"
+                      id="ocrReuniaoHorario"
+                      className="filtro-field-input"
+                      value={reuniaoHorario}
+                      onChange={(e) => setReuniaoHorario(e.target.value)}
+                    />
+                  </div>
+                  <div className="filtro-form-group">
+                    <label className="filtro-field-label" htmlFor="ocrReuniaoTipo">
+                      Tipo
+                    </label>
+                    <select
+                      id="ocrReuniaoTipo"
+                      className="filtro-field-input"
+                      value={reuniaoTipo}
+                      onChange={(e) => setReuniaoTipo(e.target.value)}
+                    >
+                      <option value="ORDINARIA">Ordinária</option>
+                      <option value="EXTRAORDINARIA">Extraordinária</option>
+                    </select>
+                  </div>
+                  <div className="filtro-form-group ocr-field-colegiado">
+                    <label className="filtro-field-label" htmlFor="ocrReuniaoColegiado">
+                      Colegiado
+                    </label>
+                    <div className="colegiado-input-row">
+                      <select
+                        id="ocrReuniaoColegiado"
+                        className="filtro-field-input"
+                        value={colegiadoId}
+                        onChange={(e) => handleChangeColegiado(e.target.value)}
+                      >
+                        <option value="">Selecione...</option>
+                        {colegiados.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nome}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        id="btnNovoColegiado"
+                        className="btn-secondary btn-add-colegiado-action"
+                        title="Criar novo colegiado"
+                        onClick={() => setFormNovoColAberto((v) => !v)}
+                      >
+                        +
+                      </button>
+                    </div>
+                    {formNovoColAberto && (
+                      <div id="formNovoColegiadoInline" className="colegiado-input-row" style={{ marginTop: '0.4rem' }}>
+                        <input
+                          type="text"
+                          id="inputNovoColegiado"
+                          className="filtro-field-input"
+                          placeholder="Nome do colegiado..."
+                          value={novoColNome}
+                          onChange={(e) => setNovoColNome(e.target.value)}
+                        />
+                        <button
+                          type="button"
+                          id="btnSalvarColegiadoInline"
+                          className="btn-primary btn-gestao-action"
+                          onClick={criarColegiadoInline}
+                        >
+                          Salvar
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="table-responsive ocr-table-wrapper">
+                <table className="table-minimal">
+                  <thead>
+                    <tr>
+                      <th className="th-servidor-docente">Docente</th>
+                      <th className="th-siape-num">SIAPE</th>
+                      <th className="th-status-col">Presença</th>
+                      <th className="th-justificativa-col">Justificativa</th>
+                      <th className="th-acoes-col">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyOcrConferencia">
+                    {linhasPresenca.map((linha, idx) => (
+                      <tr key={linha.key} className={linha.naoEncontrado ? 'tr-docente-novo' : ''}>
+                        <td>
+                          {linha.naoEncontrado ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                              <input
+                                type="text"
+                                className="filtro-field-input input-ocr-nome-novo"
+                                value={linha.nome}
+                                onChange={(e) => atualizarLinha(idx, 'nome', e.target.value)}
+                                placeholder="Nome do docente"
+                              />
+                              <select
+                                className="filtro-field-input"
+                                value={linha.docente_id}
+                                onChange={(e) => atualizarLinha(idx, 'docente_id', e.target.value)}
+                              >
+                                <option value="">Vincular a docente existente...</option>
+                                {docentes.map((d) => (
+                                  <option key={d.id} value={d.id}>
+                                    {d.nome}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          ) : (
+                            <select
+                              className="filtro-field-input input-ocr-nome-registrado"
+                              value={linha.docente_id}
+                              onChange={(e) => atualizarLinha(idx, 'docente_id', e.target.value)}
+                            >
+                              <option value="">Selecione um docente...</option>
+                              {docentes.map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  {d.nome}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            className="filtro-field-input"
+                            value={linha.siape}
+                            onChange={(e) => atualizarLinha(idx, 'siape', e.target.value)}
+                            placeholder="SIAPE"
+                          />
+                        </td>
+                        <td>
+                          <select
+                            className="filtro-field-input"
+                            value={linha.status}
+                            onChange={(e) => atualizarLinha(idx, 'status', e.target.value)}
+                          >
+                            <option value="PRESENTE">PRESENTE</option>
+                            <option value="FALTA">FALTA</option>
+                            <option value="JUSTIFICADA">JUSTIFICADA</option>
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            className="filtro-field-input"
+                            value={linha.justificativa}
+                            disabled={linha.status !== 'JUSTIFICADA'}
+                            onChange={(e) => atualizarLinha(idx, 'justificativa', e.target.value)}
+                            placeholder="Justificativa"
+                          />
+                        </td>
+                        <td>
+                          {linha.naoEncontrado ? (
+                            <button
+                              type="button"
+                              className="btn-secondary btn-add-docente-action"
+                              onClick={() => cadastrarDocenteLinha(idx)}
+                            >
+                              + Cadastrar
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-excluir-docente-ocr"
+                              onClick={() =>
+                                setLinhasPresenca((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                            >
+                              Remover
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="ocr-footer-actions">
+                <div className="ocr-footer-actions-inner">
+                  <button
+                    id="btnAdicionarLinhaManual"
+                    className="btn-secondary"
+                    type="button"
+                    onClick={adicionarLinhaManual}
+                  >
+                    + Adicionar Docente na Lista
+                  </button>
+                  <button
+                    id="btnConfirmarAtaOcr"
+                    className="btn-primary btn-confirmar-presencas"
+                    type="button"
+                    disabled={salvando}
+                    onClick={confirmarESalvar}
+                  >
+                    {salvando ? 'Gravando reunião e presenças...' : 'Confirmar e Salvar Presenças'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+

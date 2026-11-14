@@ -294,6 +294,159 @@ export const docentesController = {
   },
 
   /**
+   * GET /api/docentes/:id/presencas
+   * Lista todas as presenças e o resumo de assiduidade de um docente
+   */
+  async getPresencas(req, res) {
+    const docenteId = Number(req.params.id);
+    if (isNaN(docenteId)) {
+      return res.status(400).json({ error: 'ID do docente deve ser um número válido.' });
+    }
+
+    try {
+      const docenteRes = await pool.query(
+        `SELECT d.id, d.nome, d.siape, d.colegiado_id, c.nome AS colegiado_nome
+         FROM docente d
+         LEFT JOIN colegiado c ON d.colegiado_id = c.id
+         WHERE d.id = $1`,
+        [docenteId]
+      );
+
+      if (docenteRes.rows.length === 0) {
+        return res.status(404).json({ error: 'Docente não encontrado.' });
+      }
+
+      const presencasRes = await pool.query(
+        `SELECT
+           p.id AS presenca_id,
+           p.status,
+           p.justificativa,
+           p.justificativa_solicitacao,
+           p.justificativa_status,
+           r.id AS reuniao_id,
+           r.numero AS reuniao_numero,
+           r.data AS reuniao_data,
+           r.horario AS reuniao_horario,
+           r.tipo AS reuniao_tipo,
+           r.pauta AS reuniao_pauta,
+           c.nome AS colegiado_nome
+         FROM presenca p
+         JOIN reuniao r ON p.reuniao_id = r.id
+         LEFT JOIN colegiado c ON r.colegiado_id = c.id
+         WHERE p.docente_id = $1
+         ORDER BY r.data DESC, r.numero DESC`,
+        [docenteId]
+      );
+
+      const indiceRes = await pool.query(
+        `SELECT
+           total_reunioes_convocadas,
+           total_presencas,
+           total_faltas AS total_faltas_nao_justificadas,
+           total_justificadas AS total_faltas_justificadas,
+           faltas_consecutivas_atuais,
+           taxa_assiduidade_geral
+         FROM indice_faltas_docente
+         WHERE docente_id = $1`,
+        [docenteId]
+      );
+
+      const historico = presencasRes.rows;
+      const resumo = indiceRes.rows[0] || {
+        total_reunioes_convocadas: historico.length,
+        total_presencas: historico.filter((p) => p.status === 'PRESENTE').length,
+        total_faltas_nao_justificadas: historico.filter((p) => p.status === 'FALTA').length,
+        total_faltas_justificadas: historico.filter((p) => p.status === 'JUSTIFICADA').length,
+        faltas_consecutivas_atuais: 0,
+        taxa_assiduidade_geral:
+          historico.length > 0
+            ? Number(
+                (
+                  ((historico.filter((p) => p.status === 'PRESENTE' || p.status === 'JUSTIFICADA').length) /
+                    historico.length) *
+                  100
+                ).toFixed(2)
+              )
+            : 0,
+      };
+
+      return res.status(200).json({
+        docente: docenteRes.rows[0],
+        resumo,
+        historico_presencas: historico,
+      });
+    } catch (err) {
+      console.error('Erro ao buscar presenças do docente:', err);
+      return res.status(500).json({ error: 'Erro interno ao buscar presenças do docente.' });
+    }
+  },
+
+  /**
+   * PUT /api/docentes/:id/presencas
+   * Atualiza os registros de presença de um docente e recalcula seu índice de assiduidade
+   */
+  async updatePresencas(req, res) {
+    const docenteId = Number(req.params.id);
+    if (isNaN(docenteId)) {
+      return res.status(400).json({ error: 'ID do docente deve ser um número válido.' });
+    }
+
+    const { presencas } = req.body;
+    if (!Array.isArray(presencas)) {
+      return res.status(400).json({ error: 'O campo "presencas" deve ser um array.' });
+    }
+
+    const statusPermitidos = new Set(['PRESENTE', 'FALTA', 'JUSTIFICADA']);
+    for (const p of presencas) {
+      if (!p || isNaN(Number(p.presenca_id)) || !statusPermitidos.has(p.status)) {
+        return res.status(400).json({ error: 'Dados de presença inválidos.' });
+      }
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const docCheck = await client.query('SELECT id FROM docente WHERE id = $1', [docenteId]);
+      if (docCheck.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Docente não encontrado.' });
+      }
+
+      for (const p of presencas) {
+        const just = p.status === 'JUSTIFICADA' && p.justificativa ? String(p.justificativa).trim() : null;
+        await client.query(
+          `UPDATE presenca
+           SET status = $1,
+               justificativa = $2,
+               justificativa_status = CASE
+                 WHEN $1 = 'JUSTIFICADA' AND justificativa_status = 'PENDENTE' THEN 'APROVADA'
+                 WHEN $1 <> 'FALTA' AND justificativa_status = 'PENDENTE' THEN NULL
+                 ELSE justificativa_status
+               END,
+               justificativa_validada_em = CASE
+                 WHEN $1 = 'JUSTIFICADA' AND justificativa_status = 'PENDENTE' THEN NOW()
+                 ELSE justificativa_validada_em
+               END
+           WHERE id = $3 AND docente_id = $4`,
+          [p.status, just, Number(p.presenca_id), docenteId]
+        );
+      }
+
+      await recalcularIndiceDocente(client, docenteId);
+      await client.query('COMMIT');
+
+      return res.status(200).json({ message: 'Presenças do docente atualizadas com sucesso.' });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('Erro ao atualizar presenças do docente:', err);
+      return res.status(500).json({ error: 'Erro interno ao atualizar presenças do docente.' });
+    } finally {
+      client.release();
+    }
+  },
+
+  /**
    * PUT /api/docentes/:id
    * Atualiza dados de um docente
    */
