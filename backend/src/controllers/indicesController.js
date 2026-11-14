@@ -268,6 +268,16 @@ export const indicesController = {
         [justificativa, presencaId]
       );
 
+      try {
+        await Promise.resolve(
+          pool.query(
+            `INSERT INTO visitante_atividade (usuario_id, docente_id, tipo, descricao, referencia_id)
+             VALUES ($1, $2, 'JUSTIFICATIVA', $3, $4)`,
+            [req.usuario?.id || null, docenteId, justificativa, presencaId]
+          )
+        ).catch(() => {});
+      } catch (_) {}
+
       return res.status(200).json({
         message: 'Justificativa enviada para validação do administrador.',
         presenca: updRes.rows[0],

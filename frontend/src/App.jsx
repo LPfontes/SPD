@@ -10,6 +10,7 @@ import PresencasPage from './pages/PresencasPage.jsx';
 import AgendaPage from './pages/AgendaPage.jsx';
 import RelatoriosPage from './pages/RelatoriosPage.jsx';
 import CadastrosPage from './pages/CadastrosPage.jsx';
+import VisitantesAtividadePage from './pages/VisitantesAtividadePage.jsx';
 import VisitanteMinhasFaltasPage from './pages/VisitanteMinhasFaltasPage.jsx';
 import VisitanteReunioesPage from './pages/VisitanteReunioesPage.jsx';
 
@@ -198,6 +199,21 @@ export default function App() {
                     <h3 className="action-title">Colegiados &amp; Docentes</h3>
                   </div>
                 </button>
+                <button
+                  id="btnNavAcessosVisitantes"
+                  className={`action-card-btn tab-admin${
+                    tabAdmin === 'visitantesAtividade' ? ' active' : ''
+                  }`}
+                  role="tab"
+                  aria-selected={tabAdmin === 'visitantesAtividade'}
+                  aria-controls="sectionVisitantesAtividade"
+                  type="button"
+                  onClick={() => setTabAdmin('visitantesAtividade')}
+                >
+                  <div>
+                    <h3 className="action-title">Acessos &amp; Justificativas</h3>
+                  </div>
+                </button>
               </>
             )}
 
@@ -258,6 +274,7 @@ export default function App() {
             {isAdmin && tabAdmin === 'cadastros' && (
               <CadastrosPage onDataChanged={carregarDadosAdmin} />
             )}
+            {isAdmin && tabAdmin === 'visitantesAtividade' && <VisitantesAtividadePage />}
 
             {isVisitante && tabVisitante === 'minhaFrequencia' && <VisitanteMinhasFaltasPage />}
             {isVisitante && tabVisitante === 'reunioesAgendadas' && <VisitanteReunioesPage />}

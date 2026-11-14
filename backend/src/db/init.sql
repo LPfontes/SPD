@@ -154,3 +154,16 @@ DO $$ BEGIN
 EXCEPTION
     WHEN undefined_column OR undefined_table THEN null;
 END $$;
+
+-- Registro de acessos e justificativas de visitantes
+CREATE TABLE IF NOT EXISTS visitante_atividade (
+    id SERIAL PRIMARY KEY,
+    usuario_id INTEGER NULL REFERENCES usuario (id) ON DELETE CASCADE,
+    docente_id INTEGER NULL REFERENCES docente (id) ON DELETE CASCADE,
+    tipo VARCHAR(30) NOT NULL,
+    descricao TEXT,
+    referencia_id INTEGER NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_visitante_atividade_created ON visitante_atividade (created_at DESC);

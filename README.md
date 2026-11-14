@@ -153,7 +153,7 @@ O sistema implementa autenticação baseada em **JWT (JSON Web Token)** com cont
 
 | Perfil | Vínculo com Docente | Permissões no Backend (API) | Experiência no Frontend |
 | :--- | :--- | :--- | :--- |
-| **`ADMIN`** (Administrador) | Opcional (`null` por padrão) | Acesso irrestrito: CRUD de docentes, colegiados, reuniões, lançamento/edição de presenças, OCR, relatórios analíticos gerais e gestão de usuários (`/api/usuarios`). | Exibe cards de métricas institucionais e todas as abas administrativas (`Cadastrar Frequência`, `Presenças`, `Agenda`, `Relatórios`, `Colegiados & Docentes` e `Usuários`). |
+| **`ADMIN`** (Administrador) | Opcional (`null` por padrão) | Acesso irrestrito: CRUD de docentes, colegiados, reuniões, lançamento/edição de presenças, OCR, relatórios analíticos gerais, log de acessos/justificativas e gestão de usuários (`/api/usuarios`). | Exibe cards de métricas institucionais e todas as abas administrativas (`Cadastrar Frequência`, `Presenças`, `Agenda`, `Relatórios`, `Colegiados & Docentes` e `Acessos & Justificativas`). |
 | **`VISITANTE`** (Docente) | **Obrigatório** (`docente_id NOT NULL`, garantido pela constraint `chk_docente_visitante`) | Consulta exclusiva dos próprios dados de assiduidade e histórico de reuniões via `GET /api/indices/me`. Bloqueado (`403 Forbidden`) em rotas administrativas. | Oculta métricas globais e abas administrativas; exibe exclusivamente o painel **Minha Frequência** com o resumo de presenças, faltas, taxa de assiduidade e alertas individuais do docente logado. |
 
 ### Fluxo de Autenticação e Sessão
@@ -305,6 +305,10 @@ Todas as rotas deste recurso exigem token válido com perfil `ADMIN` (`403 Forbi
 
 #### 4. Excluir Usuário
 - **Método:** `DELETE /api/usuarios/:id`
+
+#### 5. Acessos e Justificativas de Visitantes
+- **Método:** `GET /api/usuarios/visitantes-atividade`
+- **Descrição:** Retorna os registros de login dos usuários `VISITANTE` (tabela `visitante_atividade`) e o histórico de justificativas de faltas enviadas com status (`PENDENTE`, `APROVADA`, `REJEITADA`).
 
 ---
 
@@ -721,6 +725,9 @@ Módulo de processamento óptico **100% local (Tesseract.js)** para digitalizaç
 - **Consulta/Edição de Presenças por Docente e Exclusão no Histórico:**
   - Novos endpoints `GET /api/docentes/:id/presencas` e `PUT /api/docentes/:id/presencas` com recálculo transacional em `indice_faltas_docente`, acessíveis pelo botão **Presenças** na tabela de docentes (`CadastrosPage`).
   - Botão **Excluir** na listagem de reuniões (`PresencasPage` / `tbodyListaReunioes`).
+- **Auditoria de Acessos e Justificativas de Visitantes:**
+  - Tabela `visitante_atividade` em `init.sql` registrando logins (`authController.js`) e envios de justificativas (`indicesController.js`) de docentes visitantes.
+  - Endpoint `GET /api/usuarios/visitantes-atividade` e nova aba **Acessos & Justificativas** (`VisitantesAtividadePage.jsx`) em `hero-actions-grid tabs-header` com filtros por tipo e busca textual.
 
 ### [Etapa 4 - Autenticação JWT, Perfis de Usuário (RBAC), Agenda e Filtro DD/MM/AAAA] - 13/11/2026
 - **Autenticação e Perfis (`ADMIN` e `VISITANTE`):**

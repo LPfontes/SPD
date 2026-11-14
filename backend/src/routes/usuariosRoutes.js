@@ -8,6 +8,7 @@ const router = Router();
 router.use(autenticar, autorizar(['ADMIN']));
 
 router.post('/', usuariosController.create);
+router.get('/visitantes-atividade', usuariosController.listarAtividadeVisitantes);
 router.get('/', usuariosController.list);
 router.put('/:id', usuariosController.update);
 router.delete('/:id', usuariosController.remove);

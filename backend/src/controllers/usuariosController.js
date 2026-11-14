@@ -137,6 +137,70 @@ export const usuariosController = {
       console.error('Erro ao remover usuário:', error);
       return res.status(500).json({ error: 'Erro interno ao remover usuário' });
     }
+  },
+
+  /**
+   * GET /api/usuarios/visitantes-atividade
+   * Lista acessos (login) e envios de justificativas de faltas dos visitantes
+   */
+  async listarAtividadeVisitantes(req, res) {
+    try {
+      const [acessosRes, justificativasRes] = await Promise.all([
+        pool.query(
+          `SELECT
+             va.id,
+             va.tipo,
+             va.descricao,
+             va.created_at AS data_evento,
+             u.id AS usuario_id,
+             u.nome AS usuario_nome,
+             u.email AS usuario_email,
+             d.id AS docente_id,
+             d.nome AS docente_nome,
+             d.siape AS docente_siape,
+             c.nome AS colegiado_nome
+           FROM visitante_atividade va
+           LEFT JOIN usuario u ON va.usuario_id = u.id
+           LEFT JOIN docente d ON COALESCE(va.docente_id, u.docente_id) = d.id
+           LEFT JOIN colegiado c ON d.colegiado_id = c.id
+           WHERE va.tipo = 'LOGIN'
+           ORDER BY va.created_at DESC
+           LIMIT 200`
+        ),
+        pool.query(
+          `SELECT
+             p.id AS presenca_id,
+             p.justificativa_solicitacao,
+             p.justificativa_status,
+             p.justificativa_solicitada_em,
+             p.justificativa_validada_em,
+             d.id AS docente_id,
+             d.nome AS docente_nome,
+             d.siape AS docente_siape,
+             u.email AS usuario_email,
+             c.nome AS colegiado_nome,
+             r.id AS reuniao_id,
+             r.numero AS reuniao_numero,
+             r.data AS reuniao_data
+           FROM presenca p
+           JOIN docente d ON p.docente_id = d.id
+           JOIN reuniao r ON p.reuniao_id = r.id
+           LEFT JOIN colegiado c ON d.colegiado_id = c.id
+           LEFT JOIN usuario u ON u.docente_id = d.id
+           WHERE p.justificativa_solicitacao IS NOT NULL
+           ORDER BY COALESCE(p.justificativa_solicitada_em, p.justificativa_validada_em, r.data::timestamp) DESC
+           LIMIT 200`
+        ),
+      ]);
+
+      return res.json({
+        acessos: acessosRes.rows,
+        justificativas: justificativasRes.rows,
+      });
+    } catch (error) {
+      console.error('Erro ao listar atividade dos visitantes:', error);
+      return res.status(500).json({ error: 'Erro interno ao consultar atividade dos visitantes' });
+    }
   }
 };
 

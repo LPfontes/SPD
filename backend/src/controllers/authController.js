@@ -52,6 +52,20 @@ export const authController = {
 
       const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '8h' });
 
+      if (usuario.role === 'VISITANTE') {
+        try {
+          await Promise.resolve(
+            pool.query(
+              `INSERT INTO visitante_atividade (usuario_id, docente_id, tipo, descricao)
+               VALUES ($1, $2, 'LOGIN', 'Acesso ao sistema (Login)')`,
+              [usuario.id, usuario.docente_id]
+            )
+          ).catch(() => {});
+        } catch (_) {
+          // Ignora falha de log de acesso para não bloquear o login
+        }
+      }
+
       return res.json({
         token,
         usuario: payload
