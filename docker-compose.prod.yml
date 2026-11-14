@@ -16,9 +16,7 @@ services:
       retries: 10
 
   spd-app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: lpfonts/spd:latest
     container_name: spd_app
     restart: always
     depends_on:
