@@ -13,6 +13,14 @@ export default function Header() {
           <span className="app-subtitle">Gestão de Assiduidade de Colegiado • UFPB</span>
         </div>
         <div className="header-actions">
+          <a
+            href={import.meta.env?.VITE_GATEWAY_URL || 'http://localhost:4000'}
+            className="btn-theme-toggle"
+            style={{ textDecoration: 'none' }}
+            title="Voltar ao Portal Gateway Unificado"
+          >
+            Portal Gateway
+          </a>
           {isAuthenticated && (
             <div id="userBadge" className="header-user-badge">
               <span className="header-user-status-dot" aria-hidden="true"></span>

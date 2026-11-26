@@ -4,7 +4,23 @@ import { API_BASE, authFetch, setUnauthorizedHandler } from '../services/api.js'
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem('spd_token'));
+  const [token, setToken] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const ssoToken = params.get('sso_token');
+      if (ssoToken) {
+        localStorage.setItem('spd_token', ssoToken);
+        params.delete('sso_token');
+        const novaQuery = params.toString();
+        const novaUrl = `${window.location.pathname}${novaQuery ? `?${novaQuery}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', novaUrl);
+        return ssoToken;
+      }
+    } catch {
+      // Ignora erro de URLSearchParams em ambientes de teste sem window
+    }
+    return localStorage.getItem('spd_token');
+  });
   const [usuario, setUsuario] = useState(() => {
     try {
       const raw = localStorage.getItem('spd_usuario');

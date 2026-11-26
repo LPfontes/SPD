@@ -93,6 +93,35 @@ export const authController = {
       );
 
       if (result.rows.length === 0) {
+        // Caso o token venha do Gateway SSO e o ID não coincida exatamente, busca por email ou SIAPE ou retorna o payload SSO
+        const emailSso = (req.usuario.email || '').toLowerCase();
+        const siapeSso = (req.usuario.siape || req.usuario.usuario || '').toLowerCase();
+        if (emailSso || siapeSso) {
+          const byIdent = await pool.query(
+            `SELECT u.id, u.nome, u.email, u.role, u.docente_id, u.ativo, u.created_at,
+                    d.nome as docente_nome, d.siape as docente_siape, d.colegiado_id as docente_colegiado_id
+             FROM usuario u
+             LEFT JOIN docente d ON u.docente_id = d.id
+             WHERE LOWER(u.email) = $1 OR LOWER(d.siape) = $2
+             LIMIT 1`,
+            [emailSso, siapeSso]
+          );
+          if (byIdent.rows.length > 0) {
+            return res.json(byIdent.rows[0]);
+          }
+        }
+
+        if (req.usuario.iss === 'ufpb-gateway-sso') {
+          return res.json({
+            id: req.usuario.id || 1,
+            nome: req.usuario.nome || 'Usuário SSO',
+            email: req.usuario.email || 'sso@ufpb.br',
+            role: req.usuario.role === 'ADMIN' || req.usuario.perfil === 'admin' ? 'ADMIN' : 'VISITANTE',
+            docente_id: req.usuario.docente_id || null,
+            ativo: true
+          });
+        }
+
         return res.status(404).json({ error: 'Usuário não encontrado' });
       }
 

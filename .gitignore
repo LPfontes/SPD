@@ -12,4 +12,7 @@ backend/uploads/*
 !backend/uploads/.gitkeep
 backend/uploads_test
 frontend/uploads
+ed/
+Sistema-ets/
+gateway/
 
