@@ -8,7 +8,7 @@ const SECOES_MANUAL = [
       <>
         <h4>Apresentação do Sistema</h4>
         <p>
-          O <strong>Sistema de Presença Docente (SPD)</strong> é a plataforma acadêmica da UFPB destinada
+          O <strong>Sistema de Presença Docente (SPD)</strong> é destinada
           ao controle de reuniões de colegiado, registro de frequência docente (manual ou automatizado por
           <strong> OCR</strong> de atas e listas de presença escaneadas), acompanhamento de justificativas
           de ausência e geração de alertas preventivos de faltas consecutivas.

@@ -28,7 +28,7 @@
 
 ## 1. Apresentação do Sistema
 
-O **Sistema de Presença Docente (SPD)** é a plataforma acadêmica da UFPB destinada ao controle de reuniões de colegiado, registro de frequência docente (manual ou automatizado por **reconhecimento óptico de caracteres — OCR** de atas e listas de presença escaneadas), acompanhamento de justificativas de ausência e geração de alertas preventivos de faltas consecutivas.
+O **Sistema de Presença Docente (SPD)** é destinada ao controle de reuniões de colegiado, registro de frequência docente (manual ou automatizado por **reconhecimento óptico de caracteres — OCR** de atas e listas de presença escaneadas), acompanhamento de justificativas de ausência e geração de alertas preventivos de faltas consecutivas.
 
 ```mermaid
 flowchart LR
