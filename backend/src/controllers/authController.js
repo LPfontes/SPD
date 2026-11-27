@@ -16,14 +16,21 @@ export const authController = {
         return res.status(400).json({ error: 'E-mail/SIAPE e senha são obrigatórios' });
       }
 
+      const adminEmailConfig = (process.env.ADMIN_EMAIL || 'admin@spd.local').trim().toLowerCase();
+      const adminUserConfig = (process.env.ADMIN_USER || 'admin').trim().toLowerCase();
+      const identBusca =
+        identificador === adminUserConfig || identificador === 'admin'
+          ? adminEmailConfig
+          : identificador;
+
       const result = await pool.query(
         `SELECT u.id, u.nome, u.email, u.senha_hash, u.role, u.docente_id, u.ativo,
                 d.siape AS docente_siape
          FROM usuario u
          LEFT JOIN docente d ON u.docente_id = d.id
-         WHERE LOWER(u.email) = $1 OR LOWER(d.siape) = $1
+         WHERE LOWER(u.email) = $1 OR LOWER(d.siape) = $1 OR LOWER(SPLIT_PART(u.email, '@', 1)) = $2
          LIMIT 1`,
-        [identificador]
+        [identBusca, identificador]
       );
 
       if (result.rows.length === 0) {
