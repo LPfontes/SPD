@@ -5,6 +5,12 @@ export default function Header() {
   const { isAuthenticated, isAdmin, usuario, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
 
+  const gatewayUrl =
+    import.meta.env?.VITE_GATEWAY_URL ||
+    (typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname)
+      ? `${window.location.protocol}//gateway.${window.location.hostname.replace(/^spd\./, '')}`
+      : 'http://localhost:4000');
+
   return (
     <header className="app-header">
       <div className="header-container">
@@ -14,7 +20,7 @@ export default function Header() {
         </div>
         <div className="header-actions">
           <a
-            href={import.meta.env?.VITE_GATEWAY_URL || 'http://localhost:4000'}
+            href={gatewayUrl}
             className="btn-theme-toggle"
             style={{ textDecoration: 'none' }}
             title="Voltar ao Portal Gateway Unificado"
