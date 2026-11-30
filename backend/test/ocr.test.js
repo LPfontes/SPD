@@ -13,6 +13,7 @@ const adminToken = jwt.sign(
 import {
   extrairCabecalho,
   extrairLinhasDocentes,
+  classificarAssinaturaOcr,
   limparNomeOcr,
   repararNumeroOrdemOcr,
   repararSiapeOcr,
@@ -129,6 +130,40 @@ describe('Serviço de OCR e Processamento de Frequência (src/services/ocrServic
 
       // Docente com traço '-' -> FALTA
       expect(resultado[4].status_sugerido).toBe('FALTA');
+    });
+
+    it('deve reconhecer a letra F isolada ou a palavra FALTA/AUSENTE na coluna de assinatura como FALTA e Justificado/Férias como JUSTIFICADA', () => {
+      const linhas = [
+        '09 Gracimary Alves Teixeira 1839262 F',
+        '13 Joana Darc Lyra Batista 1135972 F.',
+        '15 Kalina Costa de Oliveira Dias 1562296 FALTA',
+        '17 Márcia Rique Carício 17342046 | F',
+        '20 Mariza de Oliveira Pinheiro 707226 AUSENTE',
+        '04 Anne Karoline Cândido Araújo 1063380 Justificado',
+        '20 Nathalia Costa Gonzaga Saraiva 1173648 FÉRIAS',
+      ];
+
+      const resultado = extrairLinhasDocentes(linhas);
+      expect(resultado).toHaveLength(7);
+
+      expect(resultado[0].status_sugerido).toBe('FALTA');
+      expect(resultado[1].status_sugerido).toBe('FALTA');
+      expect(resultado[2].status_sugerido).toBe('FALTA');
+      expect(resultado[3].status_sugerido).toBe('FALTA');
+      expect(resultado[4].status_sugerido).toBe('FALTA');
+
+      expect(resultado[5].status_sugerido).toBe('JUSTIFICADA');
+      expect(resultado[5].justificativa).toBe('JUSTIFICADO');
+
+      expect(resultado[6].status_sugerido).toBe('JUSTIFICADA');
+      expect(resultado[6].justificativa).toBe('FÉRIAS');
+
+      // Valida unitariamente classificarAssinaturaOcr
+      expect(classificarAssinaturaOcr('F').status_sugerido).toBe('FALTA');
+      expect(classificarAssinaturaOcr('f').status_sugerido).toBe('FALTA');
+      expect(classificarAssinaturaOcr('FALTA').status_sugerido).toBe('FALTA');
+      expect(classificarAssinaturaOcr('falta').status_sugerido).toBe('FALTA');
+      expect(classificarAssinaturaOcr('| F').status_sugerido).toBe('FALTA');
     });
 
     it('deve processar o conjunto completo oficial de 25 docentes e 2 TAEs fornecido pelo usuário', () => {

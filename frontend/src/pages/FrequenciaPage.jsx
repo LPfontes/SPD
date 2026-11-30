@@ -130,18 +130,19 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
       setModoManual(false);
       setPainelAberto(true);
       setReuniaoIdExistente(null);
-      setReuniaoNumero(String(data.reuniao_sugerida?.numero || ''));
-      setReuniaoData(formatarDataParaBr(data.reuniao_sugerida?.data || ''));
-      setReuniaoHorario(data.reuniao_sugerida?.horario || '14:00');
-      setReuniaoTipo(data.reuniao_sugerida?.tipo || 'ORDINARIA');
+      const cab = data.reuniao_sugerida || data.cabecalho || {};
+      setReuniaoNumero(String(cab.numero ?? data.numero_reuniao ?? ''));
+      setReuniaoData(formatarDataParaBr(cab.data || data.data_reuniao || ''));
+      setReuniaoHorario(cab.horario || data.horario || '14:00');
+      setReuniaoTipo(cab.tipo || data.tipo_reuniao || 'ORDINARIA');
       if (data.colegiado_id) setColegiadoId(String(data.colegiado_id));
 
       const extraidos = (data.presencas || []).map((item, idx) => ({
         key: `ocr-${idx}`,
         docente_id: item.docente_id ? String(item.docente_id) : '',
         nome: item.nome_lido || item.docente_nome || '',
-        siape: item.siape_lido || '',
-        status: item.status_sugerido || 'PRESENTE',
+        siape: item.siape_lido || item.siape || '',
+        status: item.status || item.status_sugerido || 'PRESENTE',
         justificativa: item.justificativa || '',
         naoEncontrado: !item.docente_id,
       }));

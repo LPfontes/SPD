@@ -70,11 +70,14 @@ export function repararNumeroOrdemOcr(token) {
 export function limparNomeOcr(str) {
   if (!str) return '';
   return str
-    .replace(/[|│┃¦]/g, ' ')
-    // Remove infecção de números de ordem residuais no início do nome (ex: "Ol Andréa", "O8 Flavia", "01 Andréa", "14 Juliana")
-    .replace(/^\s*(?:[0-9]{1,2}|[Oo0][0-9lIbB]|[Oo][0-9]|[0-9][lI]|N[oº°.]?|\d{1,2}[ªº°]?)\s+/i, '')
-    .replace(/^\s*[-–—_.:,;]+\s*/, '')
-    .replace(/\s*[-–—_.:,;]+\s*$/, '')
+    .replace(/[|│┃¦"”'“~`@#$%^*+=<>?\/\\\[\]{}]/g, ' ')
+    // Remove prefixos ruidosos antes do número de ordem (ex: "NS 15 Marcella", "Fo 12 Jairo", "L18 Márcia", "$ 24 Verbena", "LOS Betânia")
+    .replace(/^\s*(?:[A-Za-z$]{1,3}\s+)?(?:[0-9]{1,2}|[Oo0Ll][0-9lIbB]|[OoLl][0-9]|[0-9][lI]|L[O0]S|N[oº°.]?|\d{1,2}[ªº°]?)\s+/i, '')
+    .replace(/^\s*(?:[0-9]{1,2}|[Oo0Ll][0-9lIbB]|[OoLl][0-9]|[0-9][lI]|N[oº°.]?|\d{1,2}[ªº°]?)\s+/i, '')
+    .replace(/^\s*(?:T[EÉ]CNICO|[E!I]*NICO|[E!I]*NO)\s+(?:EM\s+)?(?:ENFERMAGEM|CUIDADOS\s+DE\s+IDOSOS)\s*/i, '')
+    .replace(/^\s*[-–—_.:,;()]+\s*/, '')
+    .replace(/\s*[-–—_.:,;()]+\s*$/, '')
+    .replace(/\s+(?:[a-z]{1,2}|[0-9]{1,2}|=|:|\]|\[)$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -187,6 +190,54 @@ export function extrairCabecalho(textoBruto) {
 }
 
 /**
+ * Classifica o texto encontrado na coluna de assinatura (após o SIAPE)
+ * em PRESENTE, FALTA ou JUSTIFICADA.
+ * - Detecta palavras de justificativa (AFASTAMENTO, FÉRIAS, LICENÇA, ATESTADO, JUSTIFICADO(A), GREVE, etc.) -> JUSTIFICADA
+ * - Detecta a letra 'F' isolada (ex: "F", "F.", "| F") ou as palavras "FALTA" / "AUSENTE" -> FALTA
+ * - Detecta vazia, traço '-' ou ruído de 1 caractere de borda ('|', '[', ']', '.') -> FALTA
+ * - Qualquer outra rubrica/assinatura -> PRESENTE
+ */
+export function classificarAssinaturaOcr(textoAssinatura) {
+  const bruto = (textoAssinatura || '').trim();
+  const limpo = bruto
+    .replace(/^[|│┃¦\[\](){}.,;:\-_–—\s]+|[|│┃¦\[\](){}.,;:\-_–—\s]+$/g, '')
+    .trim();
+
+  if (!limpo) {
+    return { status_sugerido: 'FALTA', justificativa: null };
+  }
+
+  // 1. Verifica justificativas explícitas (incluindo variações com ruído de OCR como FERIA, TERIA, JUSTIFICAD)
+  if (/AFASTAMENT|LICEN[CÇ]|ATESTAD|[FT][EÉ]RIA|VIAGEM|CONGRESSO|JUSTIFICAD|GREVE/i.test(limpo)) {
+    let justificativa = limpo.toUpperCase();
+    if (/AFASTAMENT/i.test(limpo)) justificativa = 'AFASTAMENTO';
+    else if (/[FT][EÉ]RIA/i.test(limpo)) justificativa = 'FÉRIAS';
+    else if (/LICEN/i.test(limpo)) justificativa = 'LICENÇA';
+    else if (/ATESTAD/i.test(limpo)) justificativa = 'ATESTADO MÉDICO';
+    else if (/JUSTIFICAD/i.test(limpo)) justificativa = 'JUSTIFICADO';
+    else if (/GREVE/i.test(limpo)) justificativa = 'GREVE';
+    return { status_sugerido: 'JUSTIFICADA', justificativa };
+  }
+
+  // 2. Verifica marcação explícita de FALTA: letra "F" na coluna de assinatura (ex: "F", "F.", "LE", "LF", "E", "3:E", "Cs E") ou palavras "FALTA" / "AUSENTE"
+  if (
+    /^(?:F|F\.|FALTA|FALTOU|AUSENTE)$/i.test(limpo) ||
+    /\b(?:FALTA|FALTOU|AUSENTE)\b/i.test(limpo) ||
+    /^(?:[|lI1\[L0-9:;\s]{0,4})?[FE]\.?$/i.test(limpo) ||
+    /^(?:[A-Za-z]{1,2}\s+)?[FE]$/i.test(limpo)
+  ) {
+    return { status_sugerido: 'FALTA', justificativa: null };
+  }
+
+  // 3. Descarta artefatos curtos de borda/ruído (1 caractere qualquer ou 2 caracteres sem letras minúsculas/vogais que são ruído de borda)
+  if (limpo.length <= 1) {
+    return { status_sugerido: 'FALTA', justificativa: null };
+  }
+
+  return { status_sugerido: 'PRESENTE', justificativa: null };
+}
+
+/**
  * Extrai as linhas de docentes com SIAPE, Nome e inferência de presença
  */
 export function extrairLinhasDocentes(linhasTexto) {
@@ -205,16 +256,16 @@ export function extrairLinhasDocentes(linhasTexto) {
 
     // Ignora linha de cabeçalho de colunas e seções administrativas sem SIAPE
     if (/^\s*(?:N\.?\s+)?NOME\s+(?:SIAPE|NOME\/SIAPE)?\s+ASSINATURA/i.test(linha) ||
-        (/(?:ASSINATURA|NOME[\s\/]*SIAPE|NOWE|NOWERIAPE|ADMINISTRATI[VW]O)/i.test(linha) && !/\b\d{5,8}\b/.test(linha))) {
+        (/(?:ASSINATURA|ASI[AÁ]TURA|NOME[\s\/]*SIAPE|NOWE|NOWERIAPE|ADMINISTRATI[VW]O|DISCENTE|RERESENTANTE|REPRESENTANTE)/i.test(linha) && !/\b\d{5,8}\b/.test(linha))) {
       continue;
     }
-    if (/^\s*(?:UNIVERSIDADE|CENTRO PROFISSIONAL|ESCOLA T[EÉ]CNICA|DEPARTAMENTO DE REGISTRO|FREQU[EÊ]NCIA DO COLEGIADO|PROMO[CÇ][AÃ]O|ASSIST[EÊ]NCIA|DRPAS|CPT-ETS|\d{1,2}[ªºaA°]?\s*Reuni[ãa]o|PRESENCIAL|Dia\s+\d{1,2}|\b\d{1,2}h\b)/i.test(linha)) {
+    if (/(?:UNIVERSIDADE|FEDERAL\s+DA\s+PARA[IÍ]BA|CENTRO\s+PROFISSIONAL|TECNOL[OÓ]GICO|ESCOLA\s+T[EÉ]CNICA|DEPARTAMENTO\s+DE\s+REGISTRO|DEPART\s+AMENTO|FREQU[EÊ]NCIA\s+DO\s+COLEGIADO|PROMO[CÇ][AÃ]O|ASSIST[EÊ]NCIA|DRPAS|CPT-ETS|ETS-UFPB|\d{1,2}[ªºaA°]?\s*Reuni[ãa]o|PRESENCIAL|Dia\s+\d{1,2}|\b\d{1,2}h\b)/i.test(linha)) {
       continue;
     }
 
     // 1. Padrão com número de ordem no início: "01 Andréa Mendes Araújo 17467132 [ASSINATURA]" ou com traço "14 Juliana Nunes ... - "
     // ou com token numérico com OCR ruidoso (ex: TO7226, S0269) ou ruídos na numeração (ex: Ol, O8)
-    const matchComNumero = linha.match(/^\s*(?:[|│┃¦]\s*)?([0-9Oo][0-9lIOo]?|\d{1,2})\s+(?:[|│┃¦]\s*)?([A-Za-zÀ-ÿ\s.\-|│┃¦]+?)\s+(?:[|│┃¦]\s*)?(?:(\d{5,8})|(-))\s*(.*)$/);
+    const matchComNumero = linha.match(/^\s*(?:[|│┃¦\[\]]\s*)?([0-9Oo][0-9lIOo]?|\d{1,2})\s*(?:[|│┃¦\[\]]\s*)?([A-Za-zÀ-ÿ'\s.\-|│┃¦]+?)\s+(?:[|│┃¦\[\]]\s*)?(?:(\d{5,8})|(-))\s*(.*)$/);
     let numOrdem1 = null;
     let nomeLimpo1 = null;
     let siape1 = null;
@@ -244,18 +295,7 @@ export function extrairLinhasDocentes(linhasTexto) {
     }
 
     if (nomeLimpo1 && nomeLimpo1.length >= 2) {
-      let statusSugerido = 'FALTA';
-      let justificativa = null;
-
-      if (/AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO/i.test(aposSiape1)) {
-        statusSugerido = 'JUSTIFICADA';
-        if (/AFASTAMENTO/i.test(aposSiape1)) justificativa = 'AFASTAMENTO';
-        else if (/LICEN/i.test(aposSiape1)) justificativa = 'LICENÇA';
-        else if (/ATESTADO/i.test(aposSiape1)) justificativa = 'ATESTADO MÉDICO';
-        else justificativa = aposSiape1;
-      } else if (aposSiape1.length > 0 && aposSiape1 !== '-' && aposSiape1 !== '.') {
-        statusSugerido = 'PRESENTE';
-      }
+      const { status_sugerido: statusSugerido, justificativa } = classificarAssinaturaOcr(aposSiape1);
 
       docentesEncontrados.push({
         ordem: numOrdem1,
@@ -275,24 +315,15 @@ export function extrairLinhasDocentes(linhasTexto) {
       let antesSiape = linha.substring(0, indexSiape).trim();
 
       antesSiape = antesSiape.replace(
-        /^(?:TÉCNICO\s+(?:EM\s+)?(?:ENFERMAGEM|CUIDADOS\s+DE\s+IDOSOS|[A-Za-zÀ-ÿ]+(?:\s+DE\s+[A-Za-zÀ-ÿ]+)?)|REPRESENTANTE\s+DISCENTE)\s*[-–_\|]*\s*/i,
+        /^(?:T[EÉ]CNICO\s+(?:EM\s+)?(?:ENFERMAGEM|CUIDADOS\s+DE\s+IDOSOS|[A-Za-zÀ-ÿ]+(?:\s+DE\s+[A-Za-zÀ-ÿ]+)?)|REPRESENTANTE\s+DISCENTE)\s*[-–_\|]*\s*/i,
         ''
       );
-      antesSiape = antesSiape.replace(/^TÉCNICO\s+/i, '');
+      antesSiape = antesSiape.replace(/^T[EÉ]CNICO\s+/i, '');
       antesSiape = antesSiape.replace(/[-–_\|]+$/, '').trim();
       const nomeLimpo2 = limparNomeOcr(antesSiape.replace(/^\d+[\s\.\-]+/, ''));
 
       const aposSiape2 = linha.substring(indexSiape + siape2.length).trim().toUpperCase();
-
-      let statusSugerido = 'FALTA';
-      let justificativa = null;
-
-      if (/AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO/i.test(aposSiape2)) {
-        statusSugerido = 'JUSTIFICADA';
-        justificativa = /AFASTAMENTO/i.test(aposSiape2) ? 'AFASTAMENTO' : aposSiape2;
-      } else if (aposSiape2.length > 0 && aposSiape2 !== '-' && aposSiape2 !== '.') {
-        statusSugerido = 'PRESENTE';
-      }
+      const { status_sugerido: statusSugerido, justificativa } = classificarAssinaturaOcr(aposSiape2);
 
       if (nomeLimpo2.length >= 3) {
         docentesEncontrados.push({
@@ -310,19 +341,9 @@ export function extrairLinhasDocentes(linhasTexto) {
     let limpa = linha.replace(/[\[\]\|_—–]/g, ' ').replace(/\s+/g, ' ').trim();
     if (limpa.length < 3) continue;
 
-    let statusSugerido = 'FALTA';
-    let justificativa = null;
-
-    if (/AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO/i.test(limpa)) {
-      statusSugerido = 'JUSTIFICADA';
-      if (/AFASTAMENTO/i.test(limpa)) justificativa = 'AFASTAMENTO';
-      else if (/LICEN/i.test(limpa)) justificativa = 'LICENÇA';
-      else if (/ATESTADO/i.test(limpa)) justificativa = 'ATESTADO MÉDICO';
-      else justificativa = 'AFASTAMENTO/JUSTIFICADA';
-    }
-
     const matchSiape = limpa.match(/\b(\d{5,8})\b/);
     let siape3 = matchSiape ? matchSiape[1] : null;
+    let tokenSiapeOriginal = siape3;
 
     if (!siape3) {
       const tokensLimpos = limpa.split(/\s+/);
@@ -330,24 +351,38 @@ export function extrairLinhasDocentes(linhasTexto) {
         const reparado = repararSiapeOcr(t);
         if (reparado) {
           siape3 = reparado;
-          limpa = limpa.replace(t, '').trim();
+          tokenSiapeOriginal = t;
           break;
         }
       }
     }
 
-    let nomeLimpo3 = limpa
+    let aposSiape3 = '';
+    let antesSiape3 = limpa;
+    if (tokenSiapeOriginal) {
+      const idxS = limpa.indexOf(tokenSiapeOriginal);
+      if (idxS >= 0) {
+        antesSiape3 = limpa.substring(0, idxS).trim();
+        aposSiape3 = limpa.substring(idxS + tokenSiapeOriginal.length).trim();
+      }
+    }
+
+    let { status_sugerido: statusSugerido, justificativa } = classificarAssinaturaOcr(aposSiape3 || limpa);
+    if (!tokenSiapeOriginal && statusSugerido === 'PRESENTE') {
+      statusSugerido = 'FALTA';
+    }
+
+    let nomeLimpo3 = antesSiape3
       .replace(/^(?:[0-9]{1,2}|o[ra]|os|o[0-9]|=[a-z0-9]+|[a-z]{1,2})\s+/i, '')
       .replace(/^(?:T[EÉ]CNICO\s+(?:EM\s+)?[A-Za-zÀ-ÿ\s]+|REPRESENTANTE\s+DISCENTE)\s*[-–_\|]*\s*/i, '')
       .trim();
 
     nomeLimpo3 = nomeLimpo3.replace(/^T(?=[a-zA-ZÀ-ÿ]{3,})/i, '');
 
-    if (siape3) {
-      nomeLimpo3 = nomeLimpo3.replace(siape3, '').trim();
-    }
-    // Remove palavras de justificativa que possam ter ficado no nome
-    nomeLimpo3 = nomeLimpo3.replace(/\b(?:AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|VIAGEM|CONGRESSO)\b/gi, '').trim();
+    // Remove palavras de justificativa ou falta que possam ter ficado no nome
+    nomeLimpo3 = nomeLimpo3
+      .replace(/\b(?:AFASTAMENTO|LICEN[CÇ]A|ATESTADO|F[EÉ]RIAS|FERIAS|FERIA|VIAGEM|CONGRESSO|JUSTIFICADO|JUSTIFICADA|FALTA|AUSENTE|GREVE)\b/gi, '')
+      .trim();
     nomeLimpo3 = limparNomeOcr(nomeLimpo3.replace(/[-–_\|\.,]+$/, '').replace(/\s+[a-z]{1,2}$/i, ''));
 
     if (nomeLimpo3.length >= 3) {
@@ -431,10 +466,10 @@ export async function reconciliarComBanco(itensExtraidos, colegiadoId = null) {
   const docentesJaVinculados = new Set();
 
   // Um nome lido é considerado ruído se não tiver ao menos 2 palavras com 3+ letras (ex.: "esse", "NO RR")
-  // ou se contiver termos de cabeçalho de tabela
+  // ou se contiver termos de cabeçalho institucional/tabela
   function pareceNome(nome) {
     const norm = normalizar(nome);
-    if (/(?:assinatura|nowe|siape|administrati|colegiado|frequencia)/i.test(norm)) {
+    if (/(?:assinatura|asiatura|nowe|siape|administrati|colegiado|frequencia|universidade|paraiba|profissional|tecnologico|escola|tecnica|departamento|registro|promocao|assistencia|discente|representante|reresentante|ufpb|drpas)/i.test(norm)) {
       return false;
     }
     return (norm.match(/[a-z]{3,}/g) || []).length >= 2;
@@ -505,12 +540,22 @@ export async function reconciliarComBanco(itensExtraidos, colegiadoId = null) {
 
 /**
  * Prepara a imagem para o OCR: corrige rotação EXIF (fotos de celular),
+ * aplica super-resolução (upscale Lanczos3 + nitidez) em fotos de baixa resolução (< 1400px de largura),
  * converte para tons de cinza e normaliza o contraste.
  * Formatos não suportados pelo Tesseract (WEBP, HEIC, TIFF etc.) são convertidos para PNG.
  */
 export async function prepararImagem(imagemInput) {
   try {
-    return await sharp(imagemInput).rotate().grayscale().normalize().png().toBuffer();
+    const meta = await sharp(imagemInput).metadata();
+    let pipeline = sharp(imagemInput).rotate();
+    if (meta.width && meta.width < 1200) {
+      const fator = meta.width < 750 ? 2.5 : 1.8;
+      pipeline = pipeline.resize({
+        width: Math.round(meta.width * fator),
+        kernel: sharp.kernel.lanczos3,
+      });
+    }
+    return await pipeline.grayscale().normalize().sharpen().png().toBuffer();
   } catch (err) {
     console.warn('Pré-processamento da imagem falhou, usando original:', err.message);
     return imagemInput;
@@ -540,6 +585,29 @@ export function mesclarPassadas(resultadosPorPassada) {
   const naoEncontrados = [];
   const siapesNaoEncontrados = new Set();
 
+  function normNome(str) {
+    return (str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function mesmoDocenteNaoEncontrado(a, b) {
+    if (a.siape_lido && b.siape_lido && a.siape_lido === b.siape_lido) return true;
+    const na = normNome(a.nome_lido);
+    const nb = normNome(b.nome_lido);
+    if (!na || !nb) return false;
+    if (na === nb || na.includes(nb) || nb.includes(na)) return true;
+    const wa = na.split(' ').filter((w) => w.length >= 4);
+    const wb = nb.split(' ').filter((w) => w.length >= 4);
+    if (wa.length === 0 || wb.length === 0) return false;
+    const comuns = wa.filter((w) => wb.includes(w));
+    return comuns.length >= 2 || (comuns.length >= 1 && Math.min(wa.length, wb.length) === 1);
+  }
+
   resultadosPorPassada.forEach((presencas, idxPassada) => {
     for (const p of presencas) {
       if (p.cadastrado_no_sistema) {
@@ -560,18 +628,45 @@ export function mesclarPassadas(resultadosPorPassada) {
         continue;
       }
 
-      // Não encontrados: usa a passada principal e, das secundárias, apenas os que têm SIAPE inédito
-      if (idxPassada > 0 && (!p.siape_lido || siapesNaoEncontrados.has(p.siape_lido))) continue;
+      const jaExiste = naoEncontrados.find((item) => mesmoDocenteNaoEncontrado(item, p));
+      if (jaExiste) {
+        if (!jaExiste.siape_lido && p.siape_lido) {
+          jaExiste.siape_lido = p.siape_lido;
+          jaExiste.siape = p.siape_lido;
+          // Se a passada anterior não tinha SIAPE (e por isso caiu em FALTA) e esta passada tem SIAPE + status, aproveita o status
+          if (jaExiste.status === 'FALTA' && p.status !== 'FALTA') {
+            jaExiste.status = p.status;
+            jaExiste.justificativa = p.justificativa;
+          }
+        }
+        if ((p.nome_lido || '').length > (jaExiste.nome_lido || '').length) {
+          jaExiste.nome_lido = p.nome_lido;
+          jaExiste.docente_nome = p.nome_lido;
+        }
+        if (p.status === 'JUSTIFICADA' && jaExiste.status !== 'JUSTIFICADA') {
+          jaExiste.status = 'JUSTIFICADA';
+          jaExiste.justificativa = p.justificativa;
+        } else if (idxPassada === 0 && PRIORIDADE_STATUS[p.status] > PRIORIDADE_STATUS[jaExiste.status]) {
+          jaExiste.status = p.status;
+        }
+        continue;
+      }
+
       if (p.siape_lido) siapesNaoEncontrados.add(p.siape_lido);
-      naoEncontrados.push(p);
+      naoEncontrados.push({ ...p });
     }
   });
 
-  // Remove não encontrados cujo SIAPE acabou reconhecido em outra passada
-  const siapesReconhecidos = new Set([...porDocente.values()].map((p) => p.siape));
-  const naoEncontradosFiltrados = naoEncontrados.filter((p) => !p.siape_lido || !siapesReconhecidos.has(p.siape_lido));
+  // Remove não encontrados cujo SIAPE ou nome acabou reconhecido em outra passada
+  const reconhecidosList = [...porDocente.values()];
+  const siapesReconhecidos = new Set(reconhecidosList.map((p) => p.siape));
+  const naoEncontradosFiltrados = naoEncontrados.filter(
+    (p) =>
+      (!p.siape_lido || !siapesReconhecidos.has(p.siape_lido)) &&
+      !reconhecidosList.some((r) => mesmoDocenteNaoEncontrado(r, p))
+  );
 
-  return [...porDocente.values(), ...naoEncontradosFiltrados];
+  return [...reconhecidosList, ...naoEncontradosFiltrados];
 }
 
 /**
@@ -897,6 +992,7 @@ export default {
   normalizarTexto,
   extrairCabecalho,
   extrairLinhasDocentes,
+  classificarAssinaturaOcr,
   limparNomeOcr,
   repararNumeroOrdemOcr,
   repararSiapeOcr,
