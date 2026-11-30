@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { API_BASE, authFetch, formatarData } from '../services/api.js';
+import { API_BASE, authFetch, formatarData, formatarHora24 } from '../services/api.js';
 
 export default function VisitanteReunioesPage() {
   const [reunioes, setReunioes] = useState([]);
@@ -79,7 +79,7 @@ export default function VisitanteReunioesPage() {
                   </td>
                   <td>{r.colegiado_nome || '-'}</td>
                   <td>{formatarData(r.data)}</td>
-                  <td>{r.horario ? r.horario.slice(0, 5) : '-'}</td>
+                  <td>{r.horario ? formatarHora24(r.horario) : '-'}</td>
                   <td>
                     <span
                       className={`badge-text ${

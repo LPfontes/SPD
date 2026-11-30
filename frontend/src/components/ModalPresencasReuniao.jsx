@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { API_BASE, authFetch, formatarData } from '../services/api.js';
+import { API_BASE, authFetch, formatarData, formatarHora24 } from '../services/api.js';
 
 export default function ModalPresencasReuniao({ reuniaoId, onClose, onSaved }) {
   const [reuniao, setReuniao] = useState(null);
@@ -155,7 +155,7 @@ export default function ModalPresencasReuniao({ reuniaoId, onClose, onSaved }) {
   const totalFaltas = lista.filter((p) => p.status === 'FALTA').length;
   const totalJustificadas = lista.filter((p) => p.status === 'JUSTIFICADA').length;
   const tipoFmt = reuniao?.tipo === 'EXTRAORDINARIA' ? 'Extraordinária' : 'Ordinária';
-  const horaStr = reuniao?.horario ? ` às ${reuniao.horario.toString().slice(0, 5)}` : '';
+  const horaStr = reuniao?.horario ? ` às ${formatarHora24(reuniao.horario)}` : '';
 
   return (
     <div

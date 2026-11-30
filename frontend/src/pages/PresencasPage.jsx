@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { API_BASE, authFetch, formatarData, formatarUrlUpload } from '../services/api.js';
+import { API_BASE, authFetch, formatarData, formatarHora24, formatarUrlUpload } from '../services/api.js';
 import ModalPresencasReuniao from '../components/ModalPresencasReuniao.jsx';
 
 export default function PresencasPage({ onDataChanged }) {
@@ -103,7 +103,7 @@ export default function PresencasPage({ onDataChanged }) {
                     ? Number(r.total_convocados)
                     : Number(r.total_docentes_colegiado || 0);
                 const horarioFormatado = r.horario
-                  ? ` às ${r.horario.toString().slice(0, 5)}`
+                  ? ` às ${formatarHora24(r.horario)}`
                   : '';
                 const imgUrl = r.folha_frequencia_url || r.imagem_ata_url;
 

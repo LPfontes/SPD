@@ -109,3 +109,45 @@ export function aplicarMascaraDataValor(valor) {
   return v;
 }
 
+export function aplicarMascaraHora24(valor) {
+  let v = String(valor || '').replace(/\D/g, '');
+  if (v.length > 4) v = v.slice(0, 4);
+  if (v.length >= 1) {
+    const h1 = Number(v[0]);
+    if (h1 > 2) v = `0${v}`.slice(0, 4);
+  }
+  if (v.length >= 2) {
+    const hh = Number(v.slice(0, 2));
+    if (hh > 23) v = `23${v.slice(2)}`;
+  }
+  if (v.length >= 3) {
+    const m1 = Number(v[2]);
+    if (m1 > 5) v = `${v.slice(0, 2)}5${v.slice(3)}`;
+  }
+  if (v.length > 2) {
+    return `${v.slice(0, 2)}:${v.slice(2)}`;
+  }
+  return v;
+}
+
+export function formatarHora24(horario) {
+  if (!horario) return '';
+  const str = String(horario).trim();
+  const matchAmPm = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+  if (matchAmPm) {
+    let h = parseInt(matchAmPm[1], 10);
+    const m = matchAmPm[2];
+    const ampm = matchAmPm[3].toUpperCase();
+    if (ampm === 'PM' && h < 12) h += 12;
+    if (ampm === 'AM' && h === 12) h = 0;
+    return `${String(h).padStart(2, '0')}:${m}`;
+  }
+  const match24 = str.match(/^(\d{1,2})[hH:](\d{2})?/);
+  if (match24) {
+    const h = Math.min(23, Math.max(0, parseInt(match24[1], 10)));
+    const m = Math.min(59, Math.max(0, parseInt(match24[2] || '00', 10)));
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+  return str.slice(0, 5);
+}
+

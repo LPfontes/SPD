@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { API_BASE, authFetch, formatarData } from '../services/api.js';
+import { API_BASE, authFetch, formatarData, formatarHora24 } from '../services/api.js';
 
 export default function VisitanteMinhasFaltasPage() {
   const [dados, setDados] = useState(null);
@@ -207,7 +207,7 @@ export default function VisitanteMinhasFaltasPage() {
                     </td>
                     <td>
                       {formatarData(p.reuniao_data)} às{' '}
-                      {p.reuniao_horario ? p.reuniao_horario.slice(0, 5) : '-'}
+                      {p.reuniao_horario ? formatarHora24(p.reuniao_horario) : '-'}
                     </td>
                     <td>
                       <span

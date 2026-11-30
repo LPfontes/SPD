@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   API_BASE,
   aplicarMascaraDataValor,
+  aplicarMascaraHora24,
   authFetch,
   formatarData,
   formatarDataParaBr,
+  formatarHora24,
   normalizarDataParaIso,
 } from '../services/api.js';
 import ModalPresencasReuniao from '../components/ModalPresencasReuniao.jsx';
@@ -191,7 +193,7 @@ export default function AgendaPage({ onLancarPresencasReuniao, onDataChanged }) 
     setEditTipo(reuniao.tipo || 'ORDINARIA');
     setEditStatus(reuniao.status || 'AGENDADA');
     setEditData(formatarDataParaBr(reuniao.data));
-    setEditHorario(reuniao.horario ? String(reuniao.horario).slice(0, 5) : '');
+    setEditHorario(reuniao.horario ? formatarHora24(reuniao.horario) : '');
     setEditLocalLink(reuniao.local_link || '');
     setEditPauta(reuniao.pauta || '');
     setModalEditarAberto(true);
@@ -409,7 +411,7 @@ export default function AgendaPage({ onLancarPresencasReuniao, onDataChanged }) 
                         : r.status === 'CANCELADA'
                         ? 'status-cancelada'
                         : 'status-agendada';
-                    const horaStr = r.horario ? `${String(r.horario).slice(0, 5)}` : '';
+                    const horaStr = r.horario ? formatarHora24(r.horario) : '';
                     return (
                       <button
                         type="button"
@@ -539,14 +541,19 @@ export default function AgendaPage({ onLancarPresencasReuniao, onDataChanged }) 
                   </div>
                   <div className="form-group">
                     <label className="filtro-field-label" htmlFor="modalNovaReuniaoHorario">
-                      Horário
+                      Horário (24h)
                     </label>
                     <input
-                      type="time"
+                      type="text"
                       id="modalNovaReuniaoHorario"
                       className="filtro-field-input"
+                      placeholder="HH:MM (ex: 14:00)"
+                      inputMode="numeric"
+                      maxLength="5"
+                      pattern="([01][0-9]|2[0-3]):[0-5][0-9]"
                       value={novaHorario}
-                      onChange={(e) => setNovaHorario(e.target.value)}
+                      onChange={(e) => setNovaHorario(aplicarMascaraHora24(e.target.value))}
+                      onBlur={(e) => setNovaHorario(formatarHora24(e.target.value))}
                     />
                   </div>
                 </div>
@@ -654,7 +661,7 @@ export default function AgendaPage({ onLancarPresencasReuniao, onDataChanged }) 
                   <span id="detalheReuniaoDataHora" className="detalhe-valor">
                     {formatarData(reuniaoDetalhes.data)}
                     {reuniaoDetalhes.horario
-                      ? ` às ${String(reuniaoDetalhes.horario).slice(0, 5)}`
+                      ? ` às ${formatarHora24(reuniaoDetalhes.horario)}`
                       : ''}
                   </span>
                 </div>
@@ -820,14 +827,19 @@ export default function AgendaPage({ onLancarPresencasReuniao, onDataChanged }) 
                   </div>
                   <div className="form-group">
                     <label className="filtro-field-label" htmlFor="modalEditarReuniaoHorario">
-                      Horário
+                      Horário (24h)
                     </label>
                     <input
-                      type="time"
+                      type="text"
                       id="modalEditarReuniaoHorario"
                       className="filtro-field-input"
+                      placeholder="HH:MM (ex: 14:00)"
+                      inputMode="numeric"
+                      maxLength="5"
+                      pattern="([01][0-9]|2[0-3]):[0-5][0-9]"
                       value={editHorario}
-                      onChange={(e) => setEditHorario(e.target.value)}
+                      onChange={(e) => setEditHorario(aplicarMascaraHora24(e.target.value))}
+                      onBlur={(e) => setEditHorario(formatarHora24(e.target.value))}
                     />
                   </div>
                 </div>

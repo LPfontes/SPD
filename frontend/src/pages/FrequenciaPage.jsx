@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   API_BASE,
   aplicarMascaraDataValor,
+  aplicarMascaraHora24,
   authFetch,
   formatarDataParaBr,
+  formatarHora24,
   normalizarDataParaIso,
 } from '../services/api.js';
 
@@ -63,7 +65,7 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
     setReuniaoIdExistente(reuniaoAgendada.id || null);
     setReuniaoNumero(String(reuniaoAgendada.numero || ''));
     setReuniaoData(formatarDataParaBr(reuniaoAgendada.data));
-    setReuniaoHorario(reuniaoAgendada.horario ? String(reuniaoAgendada.horario).slice(0, 5) : '14:00');
+    setReuniaoHorario(reuniaoAgendada.horario ? formatarHora24(reuniaoAgendada.horario) : '14:00');
     setReuniaoTipo(reuniaoAgendada.tipo || 'ORDINARIA');
     setColegiadoId(reuniaoAgendada.colegiado_id ? String(reuniaoAgendada.colegiado_id) : '');
 
@@ -133,7 +135,7 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
       const cab = data.reuniao_sugerida || data.cabecalho || {};
       setReuniaoNumero(String(cab.numero ?? data.numero_reuniao ?? ''));
       setReuniaoData(formatarDataParaBr(cab.data || data.data_reuniao || ''));
-      setReuniaoHorario(cab.horario || data.horario || '14:00');
+      setReuniaoHorario(formatarHora24(cab.horario || data.horario) || '14:00');
       setReuniaoTipo(cab.tipo || data.tipo_reuniao || 'ORDINARIA');
       if (data.colegiado_id) setColegiadoId(String(data.colegiado_id));
 
@@ -552,14 +554,19 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
                   </div>
                   <div className="filtro-form-group">
                     <label className="filtro-field-label" htmlFor="ocrReuniaoHorario">
-                      Horário
+                      Horário (24h)
                     </label>
                     <input
-                      type="time"
+                      type="text"
                       id="ocrReuniaoHorario"
                       className="filtro-field-input"
+                      placeholder="HH:MM (ex: 14:00)"
+                      inputMode="numeric"
+                      maxLength="5"
+                      pattern="([01][0-9]|2[0-3]):[0-5][0-9]"
                       value={reuniaoHorario}
-                      onChange={(e) => setReuniaoHorario(e.target.value)}
+                      onChange={(e) => setReuniaoHorario(aplicarMascaraHora24(e.target.value))}
+                      onBlur={(e) => setReuniaoHorario(formatarHora24(e.target.value) || '14:00')}
                     />
                   </div>
                   <div className="filtro-form-group">

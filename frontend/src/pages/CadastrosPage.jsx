@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { API_BASE, authFetch, formatarData } from '../services/api.js';
+import { API_BASE, authFetch, formatarData, formatarHora24 } from '../services/api.js';
 
 export default function CadastrosPage({ onDataChanged }) {
   const [colegiados, setColegiados] = useState([]);
@@ -1100,7 +1100,7 @@ export default function CadastrosPage({ onDataChanged }) {
                       </tr>
                     ) : (
                       dadosPresencasDoc.historico_presencas.map((p) => {
-                        const horaStr = p.reuniao_horario ? ` às ${String(p.reuniao_horario).slice(0, 5)}` : '';
+                        const horaStr = p.reuniao_horario ? ` às ${formatarHora24(p.reuniao_horario)}` : '';
 
                         return (
                           <tr key={p.presenca_id}>
