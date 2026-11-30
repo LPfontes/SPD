@@ -736,25 +736,28 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
                           />
                         </td>
                         <td>
-                          {linha.naoEncontrado ? (
-                            <button
-                              type="button"
-                              className="btn-secondary btn-add-docente-action"
-                              onClick={() => cadastrarDocenteLinha(idx)}
-                            >
-                              + Cadastrar
-                            </button>
-                          ) : (
+                          <div className="action-cell-container">
+                            {linha.naoEncontrado && (
+                              <button
+                                type="button"
+                                className="btn-secondary btn-add-docente-action"
+                                onClick={() => cadastrarDocenteLinha(idx)}
+                                title="Cadastrar este docente no sistema"
+                              >
+                                + Cadastrar
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="btn-excluir-docente-ocr"
+                              title="Remover docente da lista de presença"
                               onClick={() =>
                                 setLinhasPresenca((prev) => prev.filter((_, i) => i !== idx))
                               }
                             >
                               Remover
                             </button>
-                          )}
+                          </div>
                         </td>
                       </tr>
                     ))}

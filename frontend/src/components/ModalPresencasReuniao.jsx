@@ -110,6 +110,10 @@ export default function ModalPresencasReuniao({ reuniaoId, onClose, onSaved }) {
     );
   }
 
+  function removerDocenteDaLista(docenteId) {
+    setLista((prev) => prev.filter((item) => item.docente_id !== docenteId));
+  }
+
   function marcarTodos(status) {
     setLista((prev) =>
       prev.map((item) => ({
@@ -258,18 +262,19 @@ export default function ModalPresencasReuniao({ reuniaoId, onClose, onSaved }) {
                   <th className="th-siape-num">SIAPE</th>
                   <th className="th-status-col">Presença</th>
                   <th className="th-justificativa-col">Justificativa</th>
+                  <th className="th-acoes-col">Ação</th>
                 </tr>
               </thead>
               <tbody id="tbodyModalPresencas">
                 {carregando ? (
                   <tr>
-                    <td colSpan="4" className="table-state-cell">
+                    <td colSpan="5" className="table-state-cell">
                       Carregando lista de chamada...
                     </td>
                   </tr>
                 ) : lista.length === 0 ? (
                   <tr>
-                    <td colSpan="4" className="table-state-cell">
+                    <td colSpan="5" className="table-state-cell">
                       Nenhum docente vinculado a este colegiado.
                     </td>
                   </tr>
@@ -302,6 +307,16 @@ export default function ModalPresencasReuniao({ reuniaoId, onClose, onSaved }) {
                           disabled={doc.status !== 'JUSTIFICADA'}
                           onChange={(e) => alterarJustificativa(doc.docente_id, e.target.value)}
                         />
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        <button
+                          type="button"
+                          className="btn-excluir-docente-ocr"
+                          title="Remover docente da lista de presença"
+                          onClick={() => removerDocenteDaLista(doc.docente_id)}
+                        >
+                          Remover
+                        </button>
                       </td>
                     </tr>
                   ))
