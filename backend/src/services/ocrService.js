@@ -961,7 +961,13 @@ export async function processarImagemFrequencia(imagemInput, colegiadoId = null)
     resultadosPorPassada.push(await reconciliarComBanco(itens, colegiadoId));
   }
 
-  const presencasReconciliadas = mesclarPassadas(resultadosPorPassada);
+  const presencasReconciliadas = mesclarPassadas(resultadosPorPassada).sort((a, b) =>
+    String(a.docente_nome || a.nome_lido || '').localeCompare(
+      String(b.docente_nome || b.nome_lido || ''),
+      'pt-BR',
+      { sensitivity: 'base' }
+    )
+  );
   const reconhecidos = presencasReconciliadas.filter((p) => p.cadastrado_no_sistema);
   const naoEncontrados = presencasReconciliadas.filter((p) => !p.cadastrado_no_sistema);
 

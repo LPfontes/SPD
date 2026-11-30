@@ -38,6 +38,16 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
   const [linhasPresenca, setLinhasPresenca] = useState([]);
   const [salvando, setSalvando] = useState(false);
 
+  const ordenarPorNome = useCallback(
+    (lista) =>
+      [...lista].sort((a, b) =>
+        String(a?.nome || '').localeCompare(String(b?.nome || ''), 'pt-BR', {
+          sensitivity: 'base',
+        })
+      ),
+    []
+  );
+
   const carregarBases = useCallback(async () => {
     try {
       const [resCol, resDoc] = await Promise.all([
@@ -45,11 +55,11 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
         authFetch(`${API_BASE}/docentes`),
       ]);
       if (resCol.ok) setColegiados(await resCol.json());
-      if (resDoc.ok) setDocentes(await resDoc.json());
+      if (resDoc.ok) setDocentes(ordenarPorNome(await resDoc.json()));
     } catch (err) {
       console.warn('Erro ao carregar colegiados/docentes:', err.message);
     }
-  }, []);
+  }, [ordenarPorNome]);
 
   useEffect(() => {
     carregarBases();
@@ -74,15 +84,17 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
         (d) => String(d.colegiado_id) === String(reuniaoAgendada.colegiado_id)
       );
       setLinhasPresenca(
-        docsCol.map((d, idx) => ({
-          key: `doc-${d.id}-${idx}`,
-          docente_id: d.id,
-          nome: d.nome,
-          siape: d.siape || '',
-          status: 'PRESENTE',
-          justificativa: '',
-          naoEncontrado: false,
-        }))
+        ordenarPorNome(
+          docsCol.map((d, idx) => ({
+            key: `doc-${d.id}-${idx}`,
+            docente_id: d.id,
+            nome: d.nome,
+            siape: d.siape || '',
+            status: 'PRESENTE',
+            justificativa: '',
+            naoEncontrado: false,
+          }))
+        )
       );
     }
     if (onClearReuniaoAgendada) onClearReuniaoAgendada();
@@ -139,15 +151,17 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
       setReuniaoTipo(cab.tipo || data.tipo_reuniao || 'ORDINARIA');
       if (data.colegiado_id) setColegiadoId(String(data.colegiado_id));
 
-      const extraidos = (data.presencas || []).map((item, idx) => ({
-        key: `ocr-${idx}`,
-        docente_id: item.docente_id ? String(item.docente_id) : '',
-        nome: item.nome_lido || item.docente_nome || '',
-        siape: item.siape_lido || item.siape || '',
-        status: item.status || item.status_sugerido || 'PRESENTE',
-        justificativa: item.justificativa || '',
-        naoEncontrado: !item.docente_id,
-      }));
+      const extraidos = ordenarPorNome(
+        (data.presencas || []).map((item, idx) => ({
+          key: `ocr-${idx}`,
+          docente_id: item.docente_id ? String(item.docente_id) : '',
+          nome: item.nome_lido || item.docente_nome || '',
+          siape: item.siape_lido || item.siape || '',
+          status: item.status || item.status_sugerido || 'PRESENTE',
+          justificativa: item.justificativa || '',
+          naoEncontrado: !item.docente_id,
+        }))
+      );
       setLinhasPresenca(extraidos);
       setOcrStatusMsg('OCR concluído! Confira os dados abaixo.');
     } catch (err) {
@@ -179,23 +193,7 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
       : docentes;
 
     setLinhasPresenca(
-      docsFiltrados.map((d, idx) => ({
-        key: `manual-${d.id}-${idx}`,
-        docente_id: String(d.id),
-        nome: d.nome,
-        siape: d.siape || '',
-        status: 'PRESENTE',
-        justificativa: '',
-        naoEncontrado: false,
-      }))
-    );
-  }
-
-  function handleChangeColegiado(novoColId) {
-    setColegiadoId(novoColId);
-    if (modoManual && novoColId) {
-      const docsFiltrados = docentes.filter((d) => String(d.colegiado_id) === String(novoColId));
-      setLinhasPresenca(
+      ordenarPorNome(
         docsFiltrados.map((d, idx) => ({
           key: `manual-${d.id}-${idx}`,
           docente_id: String(d.id),
@@ -205,6 +203,26 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
           justificativa: '',
           naoEncontrado: false,
         }))
+      )
+    );
+  }
+
+  function handleChangeColegiado(novoColId) {
+    setColegiadoId(novoColId);
+    if (modoManual && novoColId) {
+      const docsFiltrados = docentes.filter((d) => String(d.colegiado_id) === String(novoColId));
+      setLinhasPresenca(
+        ordenarPorNome(
+          docsFiltrados.map((d, idx) => ({
+            key: `manual-${d.id}-${idx}`,
+            docente_id: String(d.id),
+            nome: d.nome,
+            siape: d.siape || '',
+            status: 'PRESENTE',
+            justificativa: '',
+            naoEncontrado: false,
+          }))
+        )
       );
     }
   }
