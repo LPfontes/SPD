@@ -137,9 +137,13 @@
 /* Painel OCR Split View */
 .ocr-split-view {
   display: grid;
-  grid-template-columns: 0.8fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
+}
+
+.ocr-split-view > * {
+  min-width: 0;
 }
 
 @media (max-width: 1200px) {
@@ -271,7 +275,7 @@
 
 .ocr-metadata-grid {
   display: grid;
-  grid-template-columns: 110px 150px 160px 130px 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 0.85rem;
   align-items: flex-end;
 }
@@ -283,7 +287,9 @@
 }
 
 .ocr-field-colegiado {
-  min-width: 280px;
+  min-width: 0;
+  max-width: 100%;
+  grid-column: span 2;
 }
 
 .colegiado-label-row {
@@ -298,10 +304,19 @@
   display: flex;
   gap: 0.5rem;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.colegiado-input-row select {
-  flex: 1;
+.colegiado-input-row select,
+#ocrReuniaoColegiado {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .btn-add-colegiado-action {

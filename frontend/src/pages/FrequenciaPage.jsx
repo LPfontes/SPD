@@ -610,6 +610,10 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
                         id="ocrReuniaoColegiado"
                         className="filtro-field-input"
                         value={colegiadoId}
+                        title={
+                          colegiados.find((c) => String(c.id) === String(colegiadoId))?.nome ||
+                          'Selecione um colegiado'
+                        }
                         onChange={(e) => handleChangeColegiado(e.target.value)}
                       >
                         <option value="">Selecione...</option>
