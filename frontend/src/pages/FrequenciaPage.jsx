@@ -36,6 +36,7 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
 
   // Lista de presenças extraídas/manuais
   const [linhasPresenca, setLinhasPresenca] = useState([]);
+  const [ordemTabela, setOrdemTabela] = useState({ campo: 'nome', direcao: 'asc' });
   const [salvando, setSalvando] = useState(false);
 
   const ordenarPorNome = useCallback(
@@ -47,6 +48,58 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
       ),
     []
   );
+
+  const obterNomeExibicaoLinha = useCallback(
+    (linha, listaDocentes = docentes) => {
+      if (linha?.docente_id) {
+        const doc = listaDocentes.find((d) => String(d.id) === String(linha.docente_id));
+        if (doc?.nome) return doc.nome;
+      }
+      return String(linha?.nome || '').trim();
+    },
+    [docentes]
+  );
+
+  const ordenarLinhasPresenca = useCallback(
+    (lista, campo = 'nome', direcao = 'asc', listaDocentes = docentes) => {
+      const fator = direcao === 'desc' ? -1 : 1;
+      return [...lista].sort((a, b) => {
+        if (campo === 'siape') {
+          const siapeA = String(a?.siape || '').replace(/\D/g, '').trim();
+          const siapeB = String(b?.siape || '').replace(/\D/g, '').trim();
+          if (!siapeA && !siapeB) {
+            const nomeA = obterNomeExibicaoLinha(a, listaDocentes);
+            const nomeB = obterNomeExibicaoLinha(b, listaDocentes);
+            return nomeA.localeCompare(nomeB, 'pt-BR', { sensitivity: 'base' });
+          }
+          if (!siapeA) return 1;
+          if (!siapeB) return -1;
+          const numA = Number(siapeA);
+          const numB = Number(siapeB);
+          if (!Number.isNaN(numA) && !Number.isNaN(numB) && numA !== numB) {
+            return (numA - numB) * fator;
+          }
+          const cmpSiape = siapeA.localeCompare(siapeB, 'pt-BR', { numeric: true });
+          if (cmpSiape !== 0) return cmpSiape * fator;
+        }
+
+        const nomeA = obterNomeExibicaoLinha(a, listaDocentes);
+        const nomeB = obterNomeExibicaoLinha(b, listaDocentes);
+        if (!nomeA && !nomeB) return 0;
+        if (!nomeA) return 1;
+        if (!nomeB) return -1;
+        return nomeA.localeCompare(nomeB, 'pt-BR', { sensitivity: 'base' }) * fator;
+      });
+    },
+    [docentes, obterNomeExibicaoLinha]
+  );
+
+  function alternarOrdenacao(campo) {
+    const novaDirecao =
+      ordemTabela.campo === campo && ordemTabela.direcao === 'asc' ? 'desc' : 'asc';
+    setOrdemTabela({ campo, direcao: novaDirecao });
+    setLinhasPresenca((prev) => ordenarLinhasPresenca(prev, campo, novaDirecao));
+  }
 
   const carregarBases = useCallback(async () => {
     try {
@@ -83,22 +136,25 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
       const docsCol = docentes.filter(
         (d) => String(d.colegiado_id) === String(reuniaoAgendada.colegiado_id)
       );
+      setOrdemTabela({ campo: 'nome', direcao: 'asc' });
       setLinhasPresenca(
-        ordenarPorNome(
+        ordenarLinhasPresenca(
           docsCol.map((d, idx) => ({
             key: `doc-${d.id}-${idx}`,
-            docente_id: d.id,
+            docente_id: String(d.id),
             nome: d.nome,
             siape: d.siape || '',
             status: 'PRESENTE',
             justificativa: '',
             naoEncontrado: false,
-          }))
+          })),
+          'nome',
+          'asc'
         )
       );
     }
     if (onClearReuniaoAgendada) onClearReuniaoAgendada();
-  }, [reuniaoAgendada, docentes, onClearReuniaoAgendada]);
+  }, [reuniaoAgendada, docentes, onClearReuniaoAgendada, ordenarLinhasPresenca]);
 
   async function salvarImagemDocumento(file) {
     const formData = new FormData();
@@ -151,17 +207,24 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
       setReuniaoTipo(cab.tipo || data.tipo_reuniao || 'ORDINARIA');
       if (data.colegiado_id) setColegiadoId(String(data.colegiado_id));
 
-      const extraidos = ordenarPorNome(
-        (data.presencas || []).map((item, idx) => ({
-          key: `ocr-${idx}`,
-          docente_id: item.docente_id ? String(item.docente_id) : '',
-          nome: item.nome_lido || item.docente_nome || '',
-          siape: item.siape_lido || item.siape || '',
-          status: item.status || item.status_sugerido || 'PRESENTE',
-          justificativa: item.justificativa || '',
-          naoEncontrado: !item.docente_id,
-        }))
+      const extraidos = ordenarLinhasPresenca(
+        (data.presencas || []).map((item, idx) => {
+          const docId = item.docente_id ? String(item.docente_id) : '';
+          const docOficial = docId ? docentes.find((d) => String(d.id) === docId) : null;
+          return {
+            key: `ocr-${idx}`,
+            docente_id: docId,
+            nome: docOficial?.nome || item.docente_nome || item.nome_lido || '',
+            siape: item.siape_lido || item.siape || docOficial?.siape || '',
+            status: item.status || item.status_sugerido || 'PRESENTE',
+            justificativa: item.justificativa || '',
+            naoEncontrado: !item.docente_id,
+          };
+        }),
+        'nome',
+        'asc'
       );
+      setOrdemTabela({ campo: 'nome', direcao: 'asc' });
       setLinhasPresenca(extraidos);
       setOcrStatusMsg('OCR concluído! Confira os dados abaixo.');
     } catch (err) {
@@ -192,8 +255,9 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
       ? docentes.filter((d) => String(d.colegiado_id) === String(colAtual))
       : docentes;
 
+    setOrdemTabela({ campo: 'nome', direcao: 'asc' });
     setLinhasPresenca(
-      ordenarPorNome(
+      ordenarLinhasPresenca(
         docsFiltrados.map((d, idx) => ({
           key: `manual-${d.id}-${idx}`,
           docente_id: String(d.id),
@@ -202,7 +266,9 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
           status: 'PRESENTE',
           justificativa: '',
           naoEncontrado: false,
-        }))
+        })),
+        'nome',
+        'asc'
       )
     );
   }
@@ -211,8 +277,9 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
     setColegiadoId(novoColId);
     if (modoManual && novoColId) {
       const docsFiltrados = docentes.filter((d) => String(d.colegiado_id) === String(novoColId));
+      setOrdemTabela({ campo: 'nome', direcao: 'asc' });
       setLinhasPresenca(
-        ordenarPorNome(
+        ordenarLinhasPresenca(
           docsFiltrados.map((d, idx) => ({
             key: `manual-${d.id}-${idx}`,
             docente_id: String(d.id),
@@ -221,7 +288,9 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
             status: 'PRESENTE',
             justificativa: '',
             naoEncontrado: false,
-          }))
+          })),
+          'nome',
+          'asc'
         )
       );
     }
@@ -657,12 +726,70 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
                 </div>
               </div>
 
+              <div className="ocr-sort-toolbar">
+                <span className="ocr-sort-label">Ordenar lista por:</span>
+                <div className="ocr-sort-buttons">
+                  <button
+                    type="button"
+                    id="btnOrdenarOcrNome"
+                    className={
+                      ordemTabela.campo === 'nome'
+                        ? 'btn-primary btn-ocr-sort'
+                        : 'btn-secondary btn-ocr-sort'
+                    }
+                    title="Ordenar docentes por nome (alterna A-Z / Z-A)"
+                    onClick={() => alternarOrdenacao('nome')}
+                  >
+                    {ordemTabela.campo === 'nome'
+                      ? `Nome (${ordemTabela.direcao === 'asc' ? 'A-Z' : 'Z-A'})`
+                      : 'Nome'}
+                  </button>
+                  <button
+                    type="button"
+                    id="btnOrdenarOcrSiape"
+                    className={
+                      ordemTabela.campo === 'siape'
+                        ? 'btn-primary btn-ocr-sort'
+                        : 'btn-secondary btn-ocr-sort'
+                    }
+                    title="Ordenar docentes por número SIAPE (alterna Crescente / Decrescente)"
+                    onClick={() => alternarOrdenacao('siape')}
+                  >
+                    {ordemTabela.campo === 'siape'
+                      ? `SIAPE (${ordemTabela.direcao === 'asc' ? 'Crescente' : 'Decrescente'})`
+                      : 'SIAPE'}
+                  </button>
+                </div>
+              </div>
+
               <div className="table-responsive ocr-table-wrapper">
                 <table className="table-minimal">
                   <thead>
                     <tr>
-                      <th className="th-servidor-docente">Docente</th>
-                      <th className="th-siape-num">SIAPE</th>
+                      <th
+                        className="th-servidor-docente th-sortable"
+                        title="Clique para ordenar por Nome"
+                        onClick={() => alternarOrdenacao('nome')}
+                      >
+                        Docente{' '}
+                        {ordemTabela.campo === 'nome'
+                          ? ordemTabela.direcao === 'asc'
+                            ? '(A-Z)'
+                            : '(Z-A)'
+                          : ''}
+                      </th>
+                      <th
+                        className="th-siape-num th-sortable"
+                        title="Clique para ordenar por SIAPE"
+                        onClick={() => alternarOrdenacao('siape')}
+                      >
+                        SIAPE{' '}
+                        {ordemTabela.campo === 'siape'
+                          ? ordemTabela.direcao === 'asc'
+                            ? '(Cres.)'
+                            : '(Decr.)'
+                          : ''}
+                      </th>
                       <th className="th-status-col">Presença</th>
                       <th className="th-justificativa-col">Justificativa</th>
                       <th className="th-acoes-col">Ação</th>
