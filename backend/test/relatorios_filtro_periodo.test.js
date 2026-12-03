@@ -8,6 +8,11 @@ import pool, { initDatabase, closeDatabase } from '../src/db/index.js';
 import jwt from 'jsonwebtoken';
 import { JWT_SECRET } from '../src/middlewares/authMiddleware.js';
 import { normalizarDataParaIso, aplicarMascaraDataValor } from '../../frontend/src/services/api.js';
+import {
+  gerarCsvRelatorio,
+  gerarHtmlImpressaoRelatorio,
+  montarNomeArquivoRelatorio,
+} from '../../frontend/src/services/relatorioExport.js';
 
 const adminToken = jwt.sign(
   { id: 1, nome: 'Admin Teste', email: 'admin@spd.local', role: 'ADMIN', docente_id: null },
@@ -40,6 +45,64 @@ describe('Filtro de Período de Relatórios (Modelo DD/MM/AAAA e Aplicação na 
       expect(htmlContent).toContain('normalizarDataParaIso(dataInicio)');
       expect(htmlContent).toContain('normalizarDataParaIso(dataFim)');
       expect(htmlContent).toContain('aplicarMascaraDataValor');
+    });
+
+    it('deve disponibilizar os botões de exportação CSV e PDF em RelatoriosPage.jsx', () => {
+      expect(htmlContent).toContain('id="btnBaixarRelatorioCsv"');
+      expect(htmlContent).toContain('id="btnBaixarRelatorioPdf"');
+      expect(htmlContent).toContain('baixarCsvRelatorio');
+      expect(htmlContent).toContain('baixarPdfRelatorio');
+    });
+
+    it('deve gerar CSV com BOM UTF-8, separador ponto-e-vírgula e HTML de impressão válido', () => {
+      const amostra = [
+        {
+          docente_nome: 'Andréa Mendes Araújo',
+          docente_siape: '17467132',
+          colegiado_nome: 'DRPAS',
+          total_convocacoes: 4,
+          total_presencas: 4,
+          total_faltas: 0,
+          total_justificadas: 0,
+          faltas_consecutivas_atuais: 0,
+          taxa_assiduidade_geral: 100,
+          alerta_punicao: false,
+        },
+        {
+          docente_nome: 'Betânia Maria',
+          docente_siape: '23007873',
+          colegiado_nome: 'DRPAS',
+          total_convocacoes: 4,
+          total_presencas: 2,
+          total_faltas: 2,
+          total_justificadas: 0,
+          faltas_consecutivas_atuais: 2,
+          taxa_assiduidade_geral: 50,
+          alerta_punicao: true,
+        },
+      ];
+
+      const csv = gerarCsvRelatorio(amostra);
+      expect(csv.startsWith('\uFEFF')).toBe(true);
+      expect(csv).toContain('Docente;SIAPE;Colegiado;Convocações;Presenças;Faltas;Justificadas;Faltas Consecutivas;Assiduidade (%);Situação');
+      expect(csv).toContain('Andréa Mendes Araújo;17467132;DRPAS;4;4;0;0;0;100.0%;Regular');
+      expect(csv).toContain('Betânia Maria;23007873;DRPAS;4;2;2;0;2;50.0%;Alerta Punição');
+
+      const html = gerarHtmlImpressaoRelatorio(amostra, {
+        dataInicio: '01/01/2026',
+        dataFim: '30/06/2026',
+        colegiadoNome: 'DRPAS',
+      });
+      expect(html).toContain('01/01/2026 a 30/06/2026');
+      expect(html).toContain('Andréa Mendes Araújo');
+      expect(html).toContain('Alerta Punição');
+
+      expect(
+        montarNomeArquivoRelatorio('relatorio_assiduidade_spd', 'csv', {
+          dataInicio: '01/01/2026',
+          dataFim: '30/06/2026',
+        })
+      ).toBe('relatorio_assiduidade_spd_01-01-2026_a_30-06-2026.csv');
     });
   });
 

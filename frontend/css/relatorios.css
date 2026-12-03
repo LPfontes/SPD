@@ -2,6 +2,28 @@
    SPD - RELATÓRIOS ANALÍTICOS E INDICADORES DE ASSIDUIDADE
    ========================================================================== */
 
+/* Barra de Título e Exportação de Relatórios */
+.relatorios-title-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.relatorios-export-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btn-exportar-relatorio {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 /* Barra de Filtros de Relatório por Período */
 .filtros-toolbar {
   display: flex;

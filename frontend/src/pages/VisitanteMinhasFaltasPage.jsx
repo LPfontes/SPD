@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { API_BASE, authFetch, formatarData, formatarHora24 } from '../services/api.js';
+import {
+  baixarCsvRelatorioIndividual,
+  baixarPdfRelatorioIndividual,
+} from '../services/relatorioExport.js';
 
 export default function VisitanteMinhasFaltasPage() {
   const [dados, setDados] = useState(null);
@@ -90,8 +94,28 @@ export default function VisitanteMinhasFaltasPage() {
       role="tabpanel"
       aria-labelledby="btnNavMinhaFrequencia"
     >
-      <div className="section-title-bar">
+      <div className="section-title-bar relatorios-title-bar">
         <h3 className="section-heading">Meu Índice de Assiduidade e Faltas</h3>
+        <div className="relatorios-export-actions">
+          <button
+            id="btnBaixarMeuRelatorioCsv"
+            className="btn-secondary btn-exportar-relatorio"
+            type="button"
+            disabled={carregando || !dados}
+            onClick={() => baixarCsvRelatorioIndividual(dados)}
+          >
+            Baixar CSV
+          </button>
+          <button
+            id="btnBaixarMeuRelatorioPdf"
+            className="btn-primary btn-exportar-relatorio"
+            type="button"
+            disabled={carregando || !dados}
+            onClick={() => baixarPdfRelatorioIndividual(dados)}
+          >
+            Baixar PDF / Imprimir
+          </button>
+        </div>
       </div>
 
       <section className="stats-grid" style={{ marginBottom: '2rem' }}>
