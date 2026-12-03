@@ -779,16 +779,11 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
                           : ''}
                       </th>
                       <th
-                        className="th-siape-num th-sortable"
+                        className={`th-siape-num th-sortable${ordemTabela.campo === 'siape' ? ' th-sortable-active' : ''}`}
                         title="Clique para ordenar por SIAPE"
                         onClick={() => alternarOrdenacao('siape')}
                       >
-                        SIAPE{' '}
-                        {ordemTabela.campo === 'siape'
-                          ? ordemTabela.direcao === 'asc'
-                            ? '(Cres.)'
-                            : '(Decr.)'
-                          : ''}
+                        SIAPE
                       </th>
                       <th className="th-status-col">Presença</th>
                       <th className="th-justificativa-col">Justificativa</th>
@@ -836,10 +831,11 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
                             </select>
                           )}
                         </td>
-                        <td>
+                        <td className="td-siape-num">
                           <input
                             type="text"
-                            className="filtro-field-input"
+                            size={9}
+                            className="filtro-field-input input-ocr-siape"
                             value={linha.siape}
                             onChange={(e) => atualizarLinha(idx, 'siape', e.target.value)}
                             placeholder="SIAPE"
