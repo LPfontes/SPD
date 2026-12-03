@@ -11,6 +11,7 @@ import {
 
 export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada, onDataChanged }) {
   const fileInputRef = useRef(null);
+  const tbodyConferenciaRef = useRef(null);
   const [colegiados, setColegiados] = useState([]);
   const [docentes, setDocentes] = useState([]);
 
@@ -318,12 +319,15 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
     }
   }
 
+  const [cadastrandoIdx, setCadastrandoIdx] = useState(null);
+
   async function cadastrarDocenteLinha(idx) {
     const linha = linhasPresenca[idx];
     if (!linha || !linha.nome.trim()) {
-      alert('Nome do docente não pode ser vazio.');
+      alert('Digite o nome do novo docente antes de cadastrar.');
       return;
     }
+    setCadastrandoIdx(idx);
     try {
       const res = await authFetch(`${API_BASE}/docentes`, {
         method: 'POST',
@@ -339,12 +343,15 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
       }
       const novoDoc = await res.json();
       await carregarBases();
+      if (onDataChanged) onDataChanged();
       setLinhasPresenca((prev) =>
         prev.map((item, i) =>
           i === idx
             ? {
                 ...item,
                 docente_id: String(novoDoc.id),
+                nome: novoDoc.nome,
+                siape: novoDoc.siape || item.siape || '',
                 naoEncontrado: false,
               }
             : item
@@ -357,6 +364,8 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
       );
     } catch (err) {
       alert(`Erro: ${err.message}`);
+    } finally {
+      setCadastrandoIdx(null);
     }
   }
 
@@ -364,21 +373,38 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
     setLinhasPresenca((prev) => [
       ...prev,
       {
-        key: `extra-${Date.now()}`,
+        key: `extra-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         docente_id: '',
         nome: '',
         siape: '',
         status: 'PRESENTE',
         justificativa: '',
-        naoEncontrado: false,
+        naoEncontrado: true,
       },
     ]);
+    requestAnimationFrame(() => {
+      const ultimaLinha = tbodyConferenciaRef.current?.lastElementChild;
+      if (ultimaLinha) {
+        ultimaLinha.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const inputNome = ultimaLinha.querySelector('.input-ocr-nome-novo');
+        if (inputNome) inputNome.focus();
+      }
+    });
   }
 
   function atualizarLinha(idx, campo, valor) {
     setLinhasPresenca((prev) =>
       prev.map((item, i) => {
         if (i !== idx) return item;
+        if (campo === 'docente_id' && valor === '__NOVO__') {
+          return {
+            ...item,
+            docente_id: '',
+            nome: '',
+            siape: '',
+            naoEncontrado: true,
+          };
+        }
         const atualizado = { ...item, [campo]: valor };
         if (campo === 'docente_id' && valor) {
           const docEnc = docentes.find((d) => String(d.id) === String(valor));
@@ -400,7 +426,59 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
       return;
     }
 
-    const presencas = linhasPresenca
+    const linhasParaCadastrar = linhasPresenca.filter((l) => !l.docente_id && l.nome.trim());
+    let linhasAtualizadas = [...linhasPresenca];
+
+    if (linhasParaCadastrar.length > 0) {
+      const confirmarCadastro = window.confirm(
+        `Existem ${linhasParaCadastrar.length} docente(s) novo(s) digitado(s) ainda não cadastrado(s). Deseja cadastrá-lo(s) automaticamente agora e incluí-lo(s) na lista de presença?`
+      );
+      if (!confirmarCadastro) return;
+
+      setSalvando(true);
+      try {
+        const senhasGeradas = [];
+        for (let i = 0; i < linhasAtualizadas.length; i += 1) {
+          const l = linhasAtualizadas[i];
+          if (!l.docente_id && l.nome.trim()) {
+            const resDoc = await authFetch(`${API_BASE}/docentes`, {
+              method: 'POST',
+              body: JSON.stringify({
+                nome: l.nome.trim(),
+                siape: l.siape.trim() || null,
+                colegiado_id: Number(colegiadoId),
+              }),
+            });
+            if (!resDoc.ok) {
+              const err = await resDoc.json().catch(() => ({}));
+              throw new Error(`Falha ao cadastrar "${l.nome.trim()}": ${err.error || 'Erro desconhecido'}`);
+            }
+            const novoDoc = await resDoc.json();
+            linhasAtualizadas[i] = {
+              ...l,
+              docente_id: String(novoDoc.id),
+              nome: novoDoc.nome,
+              siape: novoDoc.siape || l.siape || '',
+              naoEncontrado: false,
+            };
+            if (novoDoc.senha_provisoria) {
+              senhasGeradas.push(`${novoDoc.nome}: ${novoDoc.senha_provisoria}`);
+            }
+          }
+        }
+        setLinhasPresenca(linhasAtualizadas);
+        await carregarBases();
+        if (senhasGeradas.length > 0) {
+          alert(`Novos docentes cadastrados com sucesso!\nSenhas provisórias:\n${senhasGeradas.join('\n')}`);
+        }
+      } catch (err) {
+        alert(`Erro ao cadastrar novos docentes: ${err.message}`);
+        setSalvando(false);
+        return;
+      }
+    }
+
+    const presencas = linhasAtualizadas
       .filter((l) => l.docente_id)
       .map((l) => ({
         docente_id: Number(l.docente_id),
@@ -409,6 +487,7 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
       }));
 
     if (presencas.length === 0) {
+      setSalvando(false);
       alert('Nenhum docente válido associado para registrar presença.');
       return;
     }
@@ -790,25 +869,25 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
                       <th className="th-acoes-col">Ação</th>
                     </tr>
                   </thead>
-                  <tbody id="tbodyOcrConferencia">
+                  <tbody id="tbodyOcrConferencia" ref={tbodyConferenciaRef}>
                     {linhasPresenca.map((linha, idx) => (
                       <tr key={linha.key} className={linha.naoEncontrado ? 'tr-docente-novo' : ''}>
                         <td>
                           {linha.naoEncontrado ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <div className="ocr-novo-docente-box">
                               <input
                                 type="text"
                                 className="filtro-field-input input-ocr-nome-novo"
                                 value={linha.nome}
                                 onChange={(e) => atualizarLinha(idx, 'nome', e.target.value)}
-                                placeholder="Nome do docente"
+                                placeholder="Nome do novo docente..."
                               />
                               <select
                                 className="filtro-field-input"
                                 value={linha.docente_id}
                                 onChange={(e) => atualizarLinha(idx, 'docente_id', e.target.value)}
                               >
-                                <option value="">Vincular a docente existente...</option>
+                                <option value="">Ou vincular a docente já cadastrado...</option>
                                 {docentes.map((d) => (
                                   <option key={d.id} value={d.id}>
                                     {d.nome}
@@ -823,6 +902,7 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
                               onChange={(e) => atualizarLinha(idx, 'docente_id', e.target.value)}
                             >
                               <option value="">Selecione um docente...</option>
+                              <option value="__NOVO__">+ Cadastrar novo docente...</option>
                               {docentes.map((d) => (
                                 <option key={d.id} value={d.id}>
                                   {d.nome}
@@ -868,10 +948,11 @@ export default function FrequenciaPage({ reuniaoAgendada, onClearReuniaoAgendada
                               <button
                                 type="button"
                                 className="btn-secondary btn-add-docente-action"
+                                disabled={cadastrandoIdx === idx}
                                 onClick={() => cadastrarDocenteLinha(idx)}
-                                title="Cadastrar este docente no sistema"
+                                title="Cadastrar este novo docente no sistema"
                               >
-                                + Cadastrar
+                                {cadastrandoIdx === idx ? 'Salvando...' : '+ Cadastrar'}
                               </button>
                             )}
                             <button
