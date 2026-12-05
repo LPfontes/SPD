@@ -410,3 +410,186 @@ export function baixarPdfRelatorioIndividual(dados) {
 
   imprimirHtmlViaIframe(html);
 }
+
+export function gerarCsvOcorrenciasConsecutivas(ocorrencias) {
+  const cabecalho = [
+    'Docente',
+    'SIAPE',
+    'Colegiado',
+    'Faltas Consecutivas',
+    'Data Início',
+    'Data Fim',
+    'Reuniões',
+    'Status da Ocorrência',
+    'Classificação',
+  ];
+
+  const linhas = (ocorrencias || []).map((o) => {
+    const reunioesStr = (o.reunioes || [])
+      .map((r) => `#${r.numero} (${formatarData(r.data)})`)
+      .join(', ');
+    const motivoEnc =
+      o.reuniao_encerramento?.motivo === 'JUSTIFICADA' ? 'justificativa' : 'presença';
+    const statusStr = o.em_andamento
+      ? 'Em andamento'
+      : o.reuniao_encerramento
+      ? `Encerrada por ${motivoEnc} na #${o.reuniao_encerramento.numero} (${formatarData(o.reuniao_encerramento.data)})`
+      : 'Encerrada';
+    const classificacao = o.gravidade === 'INFRACAO' ? 'Infração (3+ faltas)' : 'Alerta Risco (2 faltas)';
+
+    return [
+      o.docente_nome || '-',
+      o.docente_siape || '-',
+      o.colegiado_nome || '-',
+      o.quantidade_faltas || 0,
+      formatarData(o.data_inicio),
+      formatarData(o.data_fim),
+      reunioesStr,
+      statusStr,
+      classificacao,
+    ]
+      .map(escaparCelulaCsv)
+      .join(';');
+  });
+
+  return `\uFEFF${[cabecalho.map(escaparCelulaCsv).join(';'), ...linhas].join('\r\n')}`;
+}
+
+export function baixarCsvOcorrenciasConsecutivas(ocorrencias, filtros = {}) {
+  const csv = gerarCsvOcorrenciasConsecutivas(ocorrencias);
+  const nomeArquivo = montarNomeArquivoRelatorio('ocorrencias_faltas_consecutivas_spd', 'csv', filtros);
+  dispararDownloadBlob(csv, 'text/csv;charset=utf-8;', nomeArquivo);
+}
+
+export function gerarHtmlImpressaoOcorrenciasConsecutivas(
+  ocorrencias,
+  { dataInicio = '', dataFim = '', colegiadoNome = '', minConsecutivas = 2 } = {}
+) {
+  const lista = ocorrencias || [];
+  const totalOcorrencias = lista.length;
+  const docentesAfetados = new Set(lista.map((o) => o.docente_id)).size;
+  const totalInfracoes = lista.filter((o) => o.gravidade === 'INFRACAO').length;
+  const totalEmAndamento = lista.filter((o) => o.em_andamento).length;
+
+  const agora = new Date().toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+
+  const periodoTexto =
+    dataInicio && dataFim
+      ? `${dataInicio} a ${dataFim}`
+      : dataInicio
+      ? `A partir de ${dataInicio}`
+      : dataFim
+      ? `Até ${dataFim}`
+      : 'Todo o período registrado';
+  const colegiadoTexto = colegiadoNome || 'Todos os Colegiados';
+
+  const linhasHtml = lista
+    .map((o) => {
+      const reunioesStr = (o.reunioes || [])
+        .map((r) => `#${r.numero} (${formatarData(r.data)})`)
+        .join(', ');
+      const motivoEnc =
+        o.reuniao_encerramento?.motivo === 'JUSTIFICADA' ? 'justificativa' : 'presença';
+      const statusStr = o.em_andamento
+        ? 'Em andamento'
+        : o.reuniao_encerramento
+        ? `Encerrada por ${motivoEnc} em #${o.reuniao_encerramento.numero} (${formatarData(o.reuniao_encerramento.data)})`
+        : 'Encerrada';
+      const isInfracao = o.gravidade === 'INFRACAO';
+      const classificacao = isInfracao ? 'Infração (3+ faltas)' : 'Alerta Risco (2 faltas)';
+
+      return `
+      <tr>
+        <td><strong>${escaparHtml(o.docente_nome || '-')}</strong></td>
+        <td>${escaparHtml(o.docente_siape || '-')}</td>
+        <td>${escaparHtml(o.colegiado_nome || '-')}</td>
+        <td>${escaparHtml(formatarData(o.data_inicio))} a ${escaparHtml(formatarData(o.data_fim))}</td>
+        <td>${escaparHtml(reunioesStr)}</td>
+        <td class="num risco">${o.quantidade_faltas || 0}</td>
+        <td>${escaparHtml(statusStr)}</td>
+        <td><span class="badge ${isInfracao ? 'badge-infracao' : 'badge-risco'}">${escaparHtml(classificacao)}</span></td>
+      </tr>`;
+    })
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ocorrências de Faltas Consecutivas — SPD / UFPB</title>
+  <style>
+    @page { size: A4 landscape; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 11px; }
+    .header { border-bottom: 2px solid #284977; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .header h1 { margin: 0 0 4px 0; font-size: 16px; color: #284977; }
+    .header p { margin: 0; color: #475569; font-size: 11px; }
+    .meta { text-align: right; font-size: 10px; color: #475569; }
+    .resumo { display: flex; gap: 12px; margin-bottom: 14px; }
+    .card { flex: 1; border: 1px solid #cbd5e1; border-radius: 4px; padding: 8px 10px; background: #f8fafc; }
+    .card-label { font-size: 9px; text-transform: uppercase; color: #475569; font-weight: bold; }
+    .card-val { font-size: 15px; font-weight: bold; color: #0f172a; margin-top: 2px; }
+    .card-alerta .card-val { color: #c2410c; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 7px; text-align: left; }
+    th { background: #284977; color: #ffffff; font-size: 10px; text-transform: uppercase; }
+    tr:nth-child(even) { background: #f8fafc; }
+    .num { text-align: center; }
+    .risco { color: #c2410c; font-weight: bold; }
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 3px; font-size: 9px; font-weight: bold; }
+    .badge-risco { background: #fff7ed; color: #c2410c; border: 1px solid #ff9900; }
+    .badge-infracao { background: #fee2e2; color: #b91c1c; border: 1px solid #ef4444; }
+    .footer { margin-top: 14px; font-size: 9px; color: #64748b; text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>Sistema de Presença Docente (SPD) — Ocorrências de Faltas Consecutivas</h1>
+      <p>Gestão de Assiduidade de Colegiado • UFPB (Mínimo: ${escaparHtml(minConsecutivas)} ou mais faltas seguidas)</p>
+    </div>
+    <div class="meta">
+      <div><strong>Colegiado:</strong> ${escaparHtml(colegiadoTexto)}</div>
+      <div><strong>Período:</strong> ${escaparHtml(periodoTexto)}</div>
+      <div><strong>Emitido em:</strong> ${escaparHtml(agora)}</div>
+    </div>
+  </div>
+  <div class="resumo">
+    <div class="card"><div class="card-label">Total de Ocorrências</div><div class="card-val">${totalOcorrencias}</div></div>
+    <div class="card"><div class="card-label">Docentes Afetados</div><div class="card-val">${docentesAfetados}</div></div>
+    <div class="card card-alerta"><div class="card-label">Infrações (3+ Faltas)</div><div class="card-val">${totalInfracoes}</div></div>
+    <div class="card card-alerta"><div class="card-label">Em Andamento</div><div class="card-val">${totalEmAndamento}</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Docente</th>
+        <th>SIAPE</th>
+        <th>Colegiado</th>
+        <th>Período da Sequência</th>
+        <th>Reuniões</th>
+        <th class="num">Faltas</th>
+        <th>Status</th>
+        <th>Classificação</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${linhasHtml || '<tr><td colspan="8" style="text-align:center;">Nenhuma ocorrência de faltas consecutivas encontrada no período.</td></tr>'}
+    </tbody>
+  </table>
+  <div class="footer">Documento gerado pelo Sistema de Presença Docente (SPD) • UFPB</div>
+</body>
+</html>`;
+}
+
+export function baixarPdfOcorrenciasConsecutivas(ocorrencias, filtros = {}) {
+  const html = gerarHtmlImpressaoOcorrenciasConsecutivas(ocorrencias, filtros);
+  imprimirHtmlViaIframe(html);
+}

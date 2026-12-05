@@ -507,7 +507,7 @@ Controla o ciclo de vida das reuniões de colegiado (agendamento, pautas, realiz
 - **Descrição:** Registra a chamada da reunião em transação atômica (`BEGIN ... COMMIT`), altera o status da reunião para `CONCLUIDA` e aciona o mecanismo de atualização do índice de faltas para cada docente:
   - **PRESENTE:** Reseta `faltas_consecutivas_atuais` para 0, incrementa presenças e convocações, recalcula taxa.
   - **FALTA:** Incrementa `total_faltas`, `total_reunioes_convocadas` e `faltas_consecutivas_atuais`. Se atingir 2 faltas consecutivas, o docente entra em **Situação de Risco (US4)**. Se atingir 3 faltas consecutivas, marca a flag histórica **`atingiu_tres_faltas_historico = TRUE` (US5)**.
-  - **JUSTIFICADA:** Reseta `faltas_consecutivas_atuais` para 0 e incrementa justificativas e convocações.
+  - **JUSTIFICADA:** Encerra a sequência de faltas consecutivas (reseta `faltas_consecutivas_atuais` para 0) e incrementa justificativas e convocações.
 - **Corpo da Requisição (JSON):**
   ```json
   {

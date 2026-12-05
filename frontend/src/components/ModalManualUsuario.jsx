@@ -183,8 +183,9 @@ const SECOES_MANUAL = [
             <code>(Total de Presenças / Total de Reuniões Convocadas) × 100</code>.
           </li>
           <li>
-            <strong>Faltas Justificadas:</strong> Não contabilizam como falta não justificada e zeram o
-            contador de faltas consecutivas naquela sessão.
+            <strong>Faltas Justificadas:</strong> Não contabilizam como falta não justificada e
+            encerram a sequência atual de faltas consecutivas (ocorrências anteriores permanecem
+            registradas na sub-aba <em>Ocorrências de Faltas Consecutivas</em> em Relatórios).
           </li>
           <li>
             <strong>Situação de Risco (2 Faltas Consecutivas):</strong> Emite alerta preventivo para o

@@ -295,6 +295,72 @@ describe('CRUD de Reuniões e Mecanismo de Presenças (US2, US4, US5, US6)', () 
       expect(indBPosPresenca.faltas_consecutivas_atuais).toBe(0);
       expect(indBPosPresenca.atingiu_tres_faltas_historico).toBe(true); // Permanece TRUE
     });
+
+    it('deve encerrar a sequência de faltas consecutivas quando uma falta posterior for justificada e registrá-la nas ocorrências', async () => {
+      // Cria 3 reuniões onde o docente C falta nas 3
+      const reunioesIds = [];
+      for (let i = 1; i <= 3; i++) {
+        const r = await request(app)
+          .post('/api/reunioes')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            data: `2026-12-0${i}`,
+            horario: '14:00',
+            numero: 40 + i,
+            tipo: 'ORDINARIA',
+            colegiado_id: colegiadoId,
+          });
+        reunioesIds.push(r.body.id);
+        await request(app)
+          .post(`/api/reunioes/${r.body.id}/presencas`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            presencas: [{ docente_id: docenteCId, status: 'FALTA' }],
+          });
+      }
+
+      let indC = (await pool.query('SELECT * FROM indice_faltas_docente WHERE docente_id = $1', [docenteCId])).rows[0];
+      expect(indC.total_faltas).toBe(3);
+      expect(indC.faltas_consecutivas_atuais).toBe(3);
+      expect(indC.atingiu_tres_faltas_historico).toBe(true);
+
+      // Justifica a 3ª reunião (#43): encerra a sequência atual (zera consecutivas atuais) e remove flag de 3 faltas
+      await request(app)
+        .put(`/api/reunioes/${reunioesIds[2]}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          presencas: [
+            { docente_id: docenteCId, status: 'JUSTIFICADA', justificativa: 'Atestado médico' },
+          ],
+        });
+
+      indC = (await pool.query('SELECT * FROM indice_faltas_docente WHERE docente_id = $1', [docenteCId])).rows[0];
+      expect(indC.total_faltas).toBe(2);
+      expect(indC.total_justificadas).toBe(1);
+      expect(indC.faltas_consecutivas_atuais).toBe(0);
+      expect(indC.atingiu_tres_faltas_historico).toBe(false);
+
+      // Relatório consolidado por período também retorna faltas consecutivas atuais = 0
+      const relRes = await request(app)
+        .get('/api/indices?data_inicio=2026-12-01&data_fim=2026-12-31')
+        .set('Authorization', `Bearer ${adminToken}`);
+      const relDocC = relRes.body.find((d) => d.docente_id === docenteCId);
+      expect(relDocC.total_faltas).toBe(2);
+      expect(relDocC.total_justificadas).toBe(1);
+      expect(relDocC.faltas_consecutivas_atuais).toBe(0);
+
+      // Aba Ocorrências de Faltas Consecutivas preserva a sequência #41-#42 encerrada por JUSTIFICADA na #43
+      const ocRes = await request(app)
+        .get('/api/relatorios/faltas-consecutivas?data_inicio=2026-12-01&data_fim=2026-12-31')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(ocRes.status).toBe(200);
+      const ocC = ocRes.body.ocorrencias.find((o) => o.docente_id === docenteCId);
+      expect(ocC).toBeDefined();
+      expect(ocC.quantidade_faltas).toBe(2);
+      expect(ocC.em_andamento).toBe(false);
+      expect(ocC.reuniao_encerramento.numero).toBe(43);
+      expect(ocC.reuniao_encerramento.motivo).toBe('JUSTIFICADA');
+    });
   });
 
   describe('GET /api/reunioes - Listagem e Filtros de Agenda', () => {

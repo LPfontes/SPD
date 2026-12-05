@@ -9,5 +9,6 @@ router.use(autenticar, autorizar(['ADMIN']));
 
 router.get('/periodo', relatoriosController.relatorioPeriodo);
 router.get('/assiduidade', relatoriosController.relatorioPeriodo);
+router.get('/faltas-consecutivas', relatoriosController.ocorrenciasFaltasConsecutivas);
 
 export default router;

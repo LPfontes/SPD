@@ -3,17 +3,7 @@
  * Implementa o Mecanismo de Atualização descrito na Seção 3 do Plano de Projeto
  */
 export async function recalcularIndiceDocente(client, docenteId) {
-  // 1. Obtém o estado anterior da flag histórica para preservá-la
-  const prevIndiceRes = await client.query(
-    'SELECT atingiu_tres_faltas_historico FROM indice_faltas_docente WHERE docente_id = $1',
-    [docenteId]
-  );
-  let atingiuTresFaltasHistorico =
-    prevIndiceRes.rows.length > 0
-      ? prevIndiceRes.rows[0].atingiu_tres_faltas_historico
-      : false;
-
-  // 2. Busca todas as presenças do docente em reuniões concluídas, em ordem cronológica
+  // 1. Busca todas as presenças do docente em reuniões concluídas, em ordem cronológica
   const presencasRes = await client.query(
     `SELECT p.status, p.justificativa, r.data, r.horario
      FROM presenca p
@@ -28,6 +18,7 @@ export async function recalcularIndiceDocente(client, docenteId) {
   let totalFaltas = 0;
   let totalJustificadas = 0;
   let faltasConsecutivasAtuais = 0;
+  let atingiuTresFaltasHistorico = false;
 
   for (const row of presencasRes.rows) {
     if (row.status === 'FALTA') {
@@ -41,7 +32,7 @@ export async function recalcularIndiceDocente(client, docenteId) {
       faltasConsecutivasAtuais = 0; // Reinicializa faltas consecutivas
     } else if (row.status === 'JUSTIFICADA') {
       totalJustificadas += 1;
-      faltasConsecutivasAtuais = 0; // Reinicializa faltas consecutivas
+      faltasConsecutivasAtuais = 0; // Falta justificada encerra a sequência de faltas consecutivas
     }
   }
 

@@ -9,7 +9,9 @@ import jwt from 'jsonwebtoken';
 import { JWT_SECRET } from '../src/middlewares/authMiddleware.js';
 import { normalizarDataParaIso, aplicarMascaraDataValor } from '../../frontend/src/services/api.js';
 import {
+  gerarCsvOcorrenciasConsecutivas,
   gerarCsvRelatorio,
+  gerarHtmlImpressaoOcorrenciasConsecutivas,
   gerarHtmlImpressaoRelatorio,
   montarNomeArquivoRelatorio,
 } from '../../frontend/src/services/relatorioExport.js';
@@ -103,6 +105,49 @@ describe('Filtro de Período de Relatórios (Modelo DD/MM/AAAA e Aplicação na 
           dataFim: '30/06/2026',
         })
       ).toBe('relatorio_assiduidade_spd_01-01-2026_a_30-06-2026.csv');
+    });
+
+    it('deve disponibilizar a sub-aba Ocorrências de Faltas Consecutivas e exportar CSV/PDF de ocorrências', () => {
+      expect(htmlContent).toContain('id="btnSubTabOcorrenciasConsecutivas"');
+      expect(htmlContent).toContain('id="tbodyOcorrenciasConsecutivas"');
+      expect(htmlContent).toContain('/relatorios/faltas-consecutivas');
+
+      const ocorrenciasAmostra = [
+        {
+          id: '1-10-12',
+          docente_id: 1,
+          docente_nome: 'Profa. Ana Beatriz',
+          docente_siape: '2045102',
+          colegiado_nome: 'CC',
+          quantidade_faltas: 3,
+          data_inicio: '2026-08-10',
+          data_fim: '2026-10-15',
+          reunioes: [
+            { reuniao_id: 10, numero: 10, data: '2026-08-10' },
+            { reuniao_id: 11, numero: 11, data: '2026-09-12' },
+            { reuniao_id: 12, numero: 12, data: '2026-10-15' },
+          ],
+          em_andamento: true,
+          reuniao_encerramento: null,
+          gravidade: 'INFRACAO',
+        },
+      ];
+
+      const csvOc = gerarCsvOcorrenciasConsecutivas(ocorrenciasAmostra);
+      expect(csvOc.startsWith('\uFEFF')).toBe(true);
+      expect(csvOc).toContain('Docente;SIAPE;Colegiado;Faltas Consecutivas;Data Início;Data Fim;Reuniões;Status da Ocorrência;Classificação');
+      expect(csvOc).toContain('Profa. Ana Beatriz');
+      expect(csvOc).toContain('Infração (3+ faltas)');
+
+      const htmlOc = gerarHtmlImpressaoOcorrenciasConsecutivas(ocorrenciasAmostra, {
+        dataInicio: '01/08/2026',
+        dataFim: '31/12/2026',
+        colegiadoNome: 'CC',
+        minConsecutivas: 2,
+      });
+      expect(htmlOc).toContain('Ocorrências de Faltas Consecutivas');
+      expect(htmlOc).toContain('Profa. Ana Beatriz');
+      expect(htmlOc).toContain('01/08/2026 a 31/12/2026');
     });
   });
 
@@ -281,6 +326,101 @@ describe('Filtro de Período de Relatórios (Modelo DD/MM/AAAA e Aplicação na 
 
       expect(res.status).toBe(400);
       expect(res.body).toHaveProperty('error');
+    });
+
+    it('deve listar ocorrências encerradas e em andamento em GET /api/relatorios/faltas-consecutivas encerrando a sequência em JUSTIFICADA', async () => {
+      // No setup:
+      // doc1: #1 Fev (PRESENTE), #2 Ago (FALTA), #3 Set (FALTA)
+      // doc2: #1 Fev (FALTA), #2 Ago (FALTA), #3 Set (PRESENTE) -> ocorrência ENCERRADA por PRESENTE na #3 (2 faltas)
+      // Adicionamos para doc1: #4 Out (JUSTIFICADA) -> encerra a sequência (#2, #3) por JUSTIFICADA
+      // E depois #5 Nov (FALTA), #6 Nov (FALTA), #7 Nov (FALTA) -> nova sequência EM ANDAMENTO de 3 faltas (INFRACAO)
+      const r4 = await request(app)
+        .post('/api/reunioes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          data: '2026-10-10',
+          horario: '09:00',
+          numero: 4,
+          tipo: 'ORDINARIA',
+          colegiado_id: colegiadoId,
+        });
+      await request(app)
+        .post(`/api/reunioes/${r4.body.id}/presencas`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          presencas: [
+            { docente_id: doc1Id, status: 'JUSTIFICADA', justificativa: 'Atestado' },
+            { docente_id: doc2Id, status: 'PRESENTE' },
+          ],
+        });
+
+      for (const [num, data] of [
+        [5, '2026-11-10'],
+        [6, '2026-11-17'],
+        [7, '2026-11-24'],
+      ]) {
+        const r = await request(app)
+          .post('/api/reunioes')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            data,
+            horario: '09:00',
+            numero: num,
+            tipo: 'ORDINARIA',
+            colegiado_id: colegiadoId,
+          });
+        await request(app)
+          .post(`/api/reunioes/${r.body.id}/presencas`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            presencas: [
+              { docente_id: doc1Id, status: 'FALTA' },
+              { docente_id: doc2Id, status: 'PRESENTE' },
+            ],
+          });
+      }
+
+      const resTodos = await request(app)
+        .get('/api/relatorios/faltas-consecutivas?data_inicio=01/01/2026&data_fim=31/12/2026')
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(resTodos.status).toBe(200);
+      // 3 ocorrências no total: 2 do doc1 (#2-#3 encerrada por JUSTIFICADA na #4, e #5-#7 em andamento) + 1 do doc2 (#1-#2 encerrada por PRESENTE na #3)
+      expect(resTodos.body.ocorrencias).toHaveLength(3);
+      expect(resTodos.body.resumo.total_ocorrencias).toBe(3);
+      expect(resTodos.body.resumo.docentes_afetados).toBe(2);
+      expect(resTodos.body.resumo.total_infracoes).toBe(1);
+      expect(resTodos.body.resumo.em_andamento).toBe(1);
+
+      const ocsDoc1 = resTodos.body.ocorrencias.filter((o) => o.docente_id === doc1Id);
+      expect(ocsDoc1).toHaveLength(2);
+
+      const oc1Encerrada = ocsDoc1.find((o) => !o.em_andamento);
+      expect(oc1Encerrada.quantidade_faltas).toBe(2);
+      expect(oc1Encerrada.reunioes.map((r) => r.numero)).toEqual([2, 3]);
+      expect(oc1Encerrada.reuniao_encerramento.numero).toBe(4);
+      expect(oc1Encerrada.reuniao_encerramento.motivo).toBe('JUSTIFICADA');
+      expect(oc1Encerrada.gravidade).toBe('RISCO');
+
+      const oc1Ativa = ocsDoc1.find((o) => o.em_andamento);
+      expect(oc1Ativa.quantidade_faltas).toBe(3);
+      expect(oc1Ativa.reunioes.map((r) => r.numero)).toEqual([5, 6, 7]);
+      expect(oc1Ativa.gravidade).toBe('INFRACAO');
+
+      const oc2 = resTodos.body.ocorrencias.find((o) => o.docente_id === doc2Id);
+      expect(oc2.quantidade_faltas).toBe(2);
+      expect(oc2.em_andamento).toBe(false);
+      expect(oc2.reuniao_encerramento.numero).toBe(3);
+      expect(oc2.reuniao_encerramento.motivo).toBe('PRESENTE');
+      expect(oc2.gravidade).toBe('RISCO');
+
+      const resMin3 = await request(app)
+        .get('/api/relatorios/faltas-consecutivas?data_inicio=01/01/2026&data_fim=31/12/2026&min_consecutivas=3')
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(resMin3.status).toBe(200);
+      expect(resMin3.body.ocorrencias).toHaveLength(1);
+      expect(resMin3.body.ocorrencias[0].reunioes.map((r) => r.numero)).toEqual([5, 6, 7]);
     });
   });
 });

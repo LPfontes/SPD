@@ -274,6 +274,6 @@ Os filtros no topo permitem isolar apenas **Acessos ao Sistema (Login)** ou **Ju
 ![Auditoria filtrada por Justificativas de Falta](docs/manual-prints/F10_03_auditoria_filtrada.png)
 
 ### 10.3. Reflexo Imediato no Painel do Docente
-Após a decisão do Administrador, o painel do docente reflete instantaneamente tanto a aprovação (`FALTA JUSTIFICADA`, que interrompe a sequência de faltas consecutivas) quanto eventual rejeição (`REJEITADA`):
+Após a decisão do Administrador, o painel do docente reflete instantaneamente tanto a aprovação (`FALTA JUSTIFICADA`, que deixa de contar como falta injustificada e encerra a sequência atual de faltas consecutivas) quanto eventual rejeição (`REJEITADA`):
 
 ![Reflexo da aprovação e rejeição de justificativas no painel do docente](docs/manual-prints/F10_04_docente_reflexo_validacao.png)

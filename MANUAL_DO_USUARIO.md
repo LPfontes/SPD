@@ -263,7 +263,7 @@ O SPD calcula os indicadores automaticamente a cada lançamento ou alteração d
 1. **Fórmula da Taxa de Assiduidade:**
    $$\text{Taxa de Assiduidade (\%)} = \left(\frac{\text{Total de Presenças}}{\text{Total de Reuniões Convocadas}}\right) \times 100$$
 2. **Faltas Justificadas (`JUSTIFICADA`):**
-   - Quando uma falta é lançada como `JUSTIFICADA` pelo administrador — ou quando a justificativa enviada pelo docente é **aprovada** — ela **não contabiliza como falta não justificada** e interrompe a contagem de faltas consecutivas.
+   - Quando uma falta é lançada como `JUSTIFICADA` pelo administrador — ou quando a justificativa enviada pelo docente é **aprovada** — ela **não contabiliza como falta não justificada** e encerra a sequência atual de faltas consecutivas (todo o histórico de sequências encerradas continua disponível na sub-aba **Ocorrências de Faltas Consecutivas** em *Relatórios*).
 3. **Alerta Preventivo de Risco (2 Faltas Consecutivas):**
    - Ao atingir **2 faltas consecutivas**, o docente entra em estado de **Situação de Risco**, recebendo destaque no painel do Administrador e aviso preventivo no seu próprio painel.
 4. **Registro Histórico de Infração (3 Faltas):**
