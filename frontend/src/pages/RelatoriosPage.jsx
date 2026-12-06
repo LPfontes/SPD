@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   API_BASE,
   aplicarMascaraDataValor,
   authFetch,
   formatarData,
+  formatarDataParaBr,
   normalizarDataParaIso,
 } from '../services/api.js';
 import {
@@ -15,6 +16,49 @@ import {
 
 export default function RelatoriosPage() {
   const [subAba, setSubAba] = useState('consolidado');
+  const pickerDataInicioRef = useRef(null);
+  const pickerDataFimRef = useRef(null);
+  const pickerOcDataInicioRef = useRef(null);
+  const pickerOcDataFimRef = useRef(null);
+
+  function valorParaDatePicker(valorBr) {
+    const iso = normalizarDataParaIso(valorBr);
+    return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : '';
+  }
+
+  function abrirSeletorData(ref) {
+    const el = ref?.current;
+    if (!el) return;
+    if (typeof el.showPicker === 'function') {
+      try {
+        el.showPicker();
+        return;
+      } catch {
+        // Fallback para navegadores sem suporte a showPicker
+      }
+    }
+    el.focus();
+    el.click();
+  }
+
+  const iconeCalendario = (
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  );
 
   // Filtros e dados da sub-aba 1: Relatório Consolidado
   const [dataInicio, setDataInicio] = useState('');
@@ -292,29 +336,75 @@ export default function RelatoriosPage() {
               <label className="filtro-field-label" htmlFor="filtroDataInicio">
                 Data Início:
               </label>
-              <input
-                type="text"
-                id="filtroDataInicio"
-                className="filtro-field-input"
-                placeholder="DD/MM/AAAA"
-                maxLength="10"
-                value={dataInicio}
-                onChange={(e) => setDataInicio(aplicarMascaraDataValor(e.target.value))}
-              />
+              <div className="date-input-with-picker">
+                <input
+                  type="text"
+                  id="filtroDataInicio"
+                  className="filtro-field-input"
+                  placeholder="DD/MM/AAAA"
+                  maxLength="10"
+                  value={dataInicio}
+                  onChange={(e) => setDataInicio(aplicarMascaraDataValor(e.target.value))}
+                />
+                <input
+                  ref={pickerDataInicioRef}
+                  type="date"
+                  className="date-picker-native-hidden"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  value={valorParaDatePicker(dataInicio)}
+                  onChange={(e) =>
+                    setDataInicio(e.target.value ? formatarDataParaBr(e.target.value) : '')
+                  }
+                />
+                <button
+                  type="button"
+                  id="btnPickerFiltroDataInicio"
+                  className="btn-date-picker-trigger"
+                  title="Selecionar data no calendário"
+                  aria-label="Selecionar Data Início no calendário"
+                  onClick={() => abrirSeletorData(pickerDataInicioRef)}
+                >
+                  {iconeCalendario}
+                </button>
+              </div>
             </div>
             <div className="filtro-form-group">
               <label className="filtro-field-label" htmlFor="filtroDataFim">
                 Data Fim:
               </label>
-              <input
-                type="text"
-                id="filtroDataFim"
-                className="filtro-field-input"
-                placeholder="DD/MM/AAAA"
-                maxLength="10"
-                value={dataFim}
-                onChange={(e) => setDataFim(aplicarMascaraDataValor(e.target.value))}
-              />
+              <div className="date-input-with-picker">
+                <input
+                  type="text"
+                  id="filtroDataFim"
+                  className="filtro-field-input"
+                  placeholder="DD/MM/AAAA"
+                  maxLength="10"
+                  value={dataFim}
+                  onChange={(e) => setDataFim(aplicarMascaraDataValor(e.target.value))}
+                />
+                <input
+                  ref={pickerDataFimRef}
+                  type="date"
+                  className="date-picker-native-hidden"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  value={valorParaDatePicker(dataFim)}
+                  onChange={(e) =>
+                    setDataFim(e.target.value ? formatarDataParaBr(e.target.value) : '')
+                  }
+                />
+                <button
+                  type="button"
+                  id="btnPickerFiltroDataFim"
+                  className="btn-date-picker-trigger"
+                  title="Selecionar data no calendário"
+                  aria-label="Selecionar Data Fim no calendário"
+                  onClick={() => abrirSeletorData(pickerDataFimRef)}
+                >
+                  {iconeCalendario}
+                </button>
+              </div>
             </div>
             <button
               id="btnFiltrarRelatorio"
@@ -480,29 +570,75 @@ export default function RelatoriosPage() {
               <label className="filtro-field-label" htmlFor="filtroOcorrenciaDataInicio">
                 Data Início:
               </label>
-              <input
-                type="text"
-                id="filtroOcorrenciaDataInicio"
-                className="filtro-field-input"
-                placeholder="DD/MM/AAAA"
-                maxLength="10"
-                value={ocDataInicio}
-                onChange={(e) => setOcDataInicio(aplicarMascaraDataValor(e.target.value))}
-              />
+              <div className="date-input-with-picker">
+                <input
+                  type="text"
+                  id="filtroOcorrenciaDataInicio"
+                  className="filtro-field-input"
+                  placeholder="DD/MM/AAAA"
+                  maxLength="10"
+                  value={ocDataInicio}
+                  onChange={(e) => setOcDataInicio(aplicarMascaraDataValor(e.target.value))}
+                />
+                <input
+                  ref={pickerOcDataInicioRef}
+                  type="date"
+                  className="date-picker-native-hidden"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  value={valorParaDatePicker(ocDataInicio)}
+                  onChange={(e) =>
+                    setOcDataInicio(e.target.value ? formatarDataParaBr(e.target.value) : '')
+                  }
+                />
+                <button
+                  type="button"
+                  id="btnPickerOcorrenciaDataInicio"
+                  className="btn-date-picker-trigger"
+                  title="Selecionar data no calendário"
+                  aria-label="Selecionar Data Início no calendário"
+                  onClick={() => abrirSeletorData(pickerOcDataInicioRef)}
+                >
+                  {iconeCalendario}
+                </button>
+              </div>
             </div>
             <div className="filtro-form-group">
               <label className="filtro-field-label" htmlFor="filtroOcorrenciaDataFim">
                 Data Fim:
               </label>
-              <input
-                type="text"
-                id="filtroOcorrenciaDataFim"
-                className="filtro-field-input"
-                placeholder="DD/MM/AAAA"
-                maxLength="10"
-                value={ocDataFim}
-                onChange={(e) => setOcDataFim(aplicarMascaraDataValor(e.target.value))}
-              />
+              <div className="date-input-with-picker">
+                <input
+                  type="text"
+                  id="filtroOcorrenciaDataFim"
+                  className="filtro-field-input"
+                  placeholder="DD/MM/AAAA"
+                  maxLength="10"
+                  value={ocDataFim}
+                  onChange={(e) => setOcDataFim(aplicarMascaraDataValor(e.target.value))}
+                />
+                <input
+                  ref={pickerOcDataFimRef}
+                  type="date"
+                  className="date-picker-native-hidden"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  value={valorParaDatePicker(ocDataFim)}
+                  onChange={(e) =>
+                    setOcDataFim(e.target.value ? formatarDataParaBr(e.target.value) : '')
+                  }
+                />
+                <button
+                  type="button"
+                  id="btnPickerOcorrenciaDataFim"
+                  className="btn-date-picker-trigger"
+                  title="Selecionar data no calendário"
+                  aria-label="Selecionar Data Fim no calendário"
+                  onClick={() => abrirSeletorData(pickerOcDataFimRef)}
+                >
+                  {iconeCalendario}
+                </button>
+              </div>
             </div>
             <div className="filtro-form-group">
               <label className="filtro-field-label" htmlFor="filtroOcorrenciaMinimo">

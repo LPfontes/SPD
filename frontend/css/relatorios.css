@@ -116,3 +116,53 @@
   color: var(--text-muted);
   margin-top: 0.15rem;
 }
+
+/* Campo de data DD/MM/AAAA com botão seletor de calendário */
+.date-input-with-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+}
+
+.date-input-with-picker .filtro-field-input {
+  width: 100%;
+  padding-right: 2.3rem;
+}
+
+.date-picker-native-hidden {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  border: 0;
+  padding: 0;
+}
+
+.btn-date-picker-trigger {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-date-picker-trigger:hover,
+.btn-date-picker-trigger:focus-visible {
+  color: var(--primary-blue);
+  background-color: var(--bg-surface-alt);
+}
